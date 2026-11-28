@@ -1,4 +1,5 @@
 import db from "../db";
+import { createNotification } from "./notification";
 import { IThread } from "../types/app";
 
 export interface IPaginationMeta {
@@ -189,13 +190,30 @@ export const createThread = async (payload: IThread) => {
     throw new Error("Content or images are required to create a thread.");
   }
 
+  const parentId = payload.threadId ? +payload.threadId : null;
+
   const thread = await db.thread.create({
     data: {
       content: payload.content,
       userId: payload.userId,
-      threadId: payload.threadId ? +payload.threadId : null,
+      threadId: parentId,
     },
   });
+
+  if (parentId) {
+    const parentThread = await db.thread.findUnique({
+      where: { id: parentId },
+      select: { id: true, userId: true },
+    });
+    if (parentThread) {
+      await createNotification({
+        type: "REPLY",
+        recipientId: parentThread.userId,
+        actorId: payload.userId,
+        threadId: parentThread.id,
+      });
+    }
+  }
 
   if (payload.images && payload.images.length > 0) {
     await db.threadImage.createMany({

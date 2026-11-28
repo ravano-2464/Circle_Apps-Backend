@@ -14,6 +14,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getReplies = exports.deleteThread = exports.createThread = exports.getMyThreads = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
 const db_1 = __importDefault(require("../db"));
+const notification_1 = require("./notification");
 const getThreads = (page, limit) => __awaiter(void 0, void 0, void 0, function* () {
     const shouldPaginate = page !== undefined || limit !== undefined;
     const currentPage = Math.max(1, page || 1);
@@ -185,13 +186,28 @@ const createThread = (payload) => __awaiter(void 0, void 0, void 0, function* ()
     if (!payload.content && (!payload.images || payload.images.length === 0)) {
         throw new Error("Content or images are required to create a thread.");
     }
+    const parentId = payload.threadId ? +payload.threadId : null;
     const thread = yield db_1.default.thread.create({
         data: {
             content: payload.content,
             userId: payload.userId,
-            threadId: payload.threadId ? +payload.threadId : null,
+            threadId: parentId,
         },
     });
+    if (parentId) {
+        const parentThread = yield db_1.default.thread.findUnique({
+            where: { id: parentId },
+            select: { id: true, userId: true },
+        });
+        if (parentThread) {
+            yield (0, notification_1.createNotification)({
+                type: "REPLY",
+                recipientId: parentThread.userId,
+                actorId: payload.userId,
+                threadId: parentThread.id,
+            });
+        }
+    }
     if (payload.images && payload.images.length > 0) {
         yield db_1.default.threadImage.createMany({
             data: payload.images.map((image) => ({

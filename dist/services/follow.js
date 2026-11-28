@@ -14,6 +14,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.follow = void 0;
 const db_1 = __importDefault(require("../db"));
+const notification_1 = require("./notification");
 const follow = (followerId, followingId) => __awaiter(void 0, void 0, void 0, function* () {
     const existingFollow = yield db_1.default.follow.findFirst({
         where: {
@@ -30,11 +31,16 @@ const follow = (followerId, followingId) => __awaiter(void 0, void 0, void 0, fu
         });
         return "Unfollowing successful";
     }
-    const follow = yield db_1.default.follow.create({
+    yield db_1.default.follow.create({
         data: {
             followerId,
-            followingId
-        }
+            followingId,
+        },
+    });
+    yield (0, notification_1.createNotification)({
+        type: "FOLLOW",
+        recipientId: Number(followingId),
+        actorId: Number(followerId),
     });
     return "Following successful";
 });

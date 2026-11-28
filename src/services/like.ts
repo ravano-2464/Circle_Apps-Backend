@@ -1,4 +1,5 @@
 import db from "../db";
+import { createNotification } from "./notification";
 
 export const getLikes = async (threadId: number) => {
   return await db.thread.findMany({
@@ -61,13 +62,20 @@ export const createLike = async (payload: {
     return "Unlike successful"
   }
 
-  const like =  await db.like.create({
+  await db.like.create({
     data: {
-      ...payload
-    }
-  })
+      ...payload,
+    },
+  });
 
-  return "Like successful"
+  await createNotification({
+    type: "LIKE",
+    recipientId: existedThread.userId,
+    actorId: payload.userId,
+    threadId: existedThread.id,
+  });
+
+  return "Like successful";
 }
 
 export const getCurrentLike = async (threadId: number, userId: number) => {

@@ -7,39 +7,48 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum NotificationType {
+  LIKE
+  REPLY
+  FOLLOW
+}
+
 model User {
-  id        Int      @id @default(autoincrement())
-  username  String   @unique
-  fullname  String
-  email     String   @unique
-  password  String
-  follower  Follow[] @relation("follower")
-  following Follow[] @relation("following")
-  like      Like[]
-  profile   Profile?
-  thread    Thread[]
+  id                    Int            @id @default(autoincrement())
+  username              String         @unique
+  fullname              String
+  email                 String         @unique
+  password              String
+  profile               Profile?
+  thread                Thread[]
+  like                  Like[]
+  follower              Follow[]       @relation("follower")
+  following             Follow[]       @relation("following")
+  notificationsReceived Notification[] @relation("NotificationRecipient")
+  notificationsSent     Notification[] @relation("NotificationActor")
 }
 
 model Profile {
   id     Int     @id @default(autoincrement())
   userId Int     @unique
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   avatar String?
   cover  String?
   bio    String?
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Thread {
-  id       Int           @id @default(autoincrement())
-  content  String?
-  userId   Int
-  threadId Int?
-  create   DateTime      @default(now())
-  like     Like[]
-  parent   Thread?       @relation("ThreadReplies", fields: [threadId], references: [id], onDelete: Cascade)
-  replies  Thread[]      @relation("ThreadReplies")
-  author   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  image    ThreadImage[]
+  id            Int            @id @default(autoincrement())
+  content       String?
+  userId        Int
+  author        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threadId      Int?
+  parent        Thread?        @relation("ThreadReplies", fields: [threadId], references: [id], onDelete: Cascade)
+  replies       Thread[]       @relation("ThreadReplies")
+  image         ThreadImage[]
+  like          Like[]
+  notifications Notification[]
+  create        DateTime       @default(now())
 }
 
 model ThreadImage {
@@ -63,4 +72,18 @@ model Follow {
   followingId Int
   follower    User @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
   following   User @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id          Int              @id @default(autoincrement())
+  type        NotificationType
+  isRead      Boolean          @default(false)
+  recipientId Int
+  actorId     Int
+  threadId    Int?
+  createdAt   DateTime         @default(now())
+
+  recipient User    @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User    @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  thread    Thread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
 }

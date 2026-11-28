@@ -1,4 +1,5 @@
-import db from "../db"
+import db from "../db";
+import { createNotification } from "./notification";
 
 export const follow = async (followerId: number, followingId: number) => {
   const existingFollow = await db.follow.findFirst({
@@ -19,12 +20,18 @@ export const follow = async (followerId: number, followingId: number) => {
     return "Unfollowing successful"
   }
 
-  const follow = await db.follow.create({
+  await db.follow.create({
     data: {
       followerId,
-      followingId
-    }
-  })
+      followingId,
+    },
+  });
 
-  return "Following successful"
+  await createNotification({
+    type: "FOLLOW",
+    recipientId: Number(followingId),
+    actorId: Number(followerId),
+  });
+
+  return "Following successful";
 }
