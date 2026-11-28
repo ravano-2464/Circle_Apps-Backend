@@ -26,6 +26,7 @@ model User {
   following             Follow[]       @relation("following")
   notificationsReceived Notification[] @relation("NotificationRecipient")
   notificationsSent     Notification[] @relation("NotificationActor")
+  bookmarks             Bookmark[]
 }
 
 model Profile {
@@ -48,6 +49,7 @@ model Thread {
   image         ThreadImage[]
   like          Like[]
   notifications Notification[]
+  bookmarks     Bookmark[]
   create        DateTime       @default(now())
 }
 
@@ -86,4 +88,16 @@ model Notification {
   recipient User    @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
   actor     User    @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
   thread    Thread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+}
+
+model Bookmark {
+  id        Int      @id @default(autoincrement())
+  threadId  Int
+  userId    Int
+  createdAt DateTime @default(now())
+
+  thread Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([threadId, userId])
 }
