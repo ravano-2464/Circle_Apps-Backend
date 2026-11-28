@@ -14,40 +14,63 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getReplies = exports.deleteThread = exports.createThread = exports.getMyThreads = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
 const db_1 = __importDefault(require("../db"));
-const getThreads = () => __awaiter(void 0, void 0, void 0, function* () {
-    return yield db_1.default.thread.findMany({
-        where: {
-            threadId: null,
-        },
-        orderBy: {
-            id: "desc",
-        },
-        include: {
-            image: {
-                select: {
-                    image: true,
+const getThreads = (page, limit) => __awaiter(void 0, void 0, void 0, function* () {
+    const shouldPaginate = page !== undefined || limit !== undefined;
+    const currentPage = Math.max(1, page || 1);
+    const currentLimit = Math.min(50, Math.max(1, limit || 10));
+    const [threads, total] = yield Promise.all([
+        db_1.default.thread.findMany(Object.assign(Object.assign({ where: {
+                threadId: null,
+            }, orderBy: {
+                id: "desc",
+            } }, (shouldPaginate
+            ? {
+                skip: (currentPage - 1) * currentLimit,
+                take: currentLimit,
+            }
+            : {})), { include: {
+                image: {
+                    select: {
+                        image: true,
+                    },
                 },
-            },
-            author: {
-                select: {
-                    id: true,
-                    username: true,
-                    fullname: true,
-                    profile: {
-                        select: {
-                            avatar: true,
+                author: {
+                    select: {
+                        id: true,
+                        username: true,
+                        fullname: true,
+                        profile: {
+                            select: {
+                                avatar: true,
+                            },
                         },
                     },
                 },
-            },
-            _count: {
-                select: {
-                    replies: true,
-                    like: true,
+                _count: {
+                    select: {
+                        replies: true,
+                        like: true,
+                    },
                 },
+            } })),
+        db_1.default.thread.count({
+            where: {
+                threadId: null,
             },
+        }),
+    ]);
+    const effectiveLimit = shouldPaginate ? currentLimit : total || 1;
+    const totalPages = Math.ceil(total / effectiveLimit);
+    return {
+        threads,
+        pagination: {
+            page: shouldPaginate ? currentPage : 1,
+            limit: effectiveLimit,
+            total,
+            totalPages,
+            hasNextPage: shouldPaginate ? currentPage * currentLimit < total : false,
         },
-    });
+    };
 });
 exports.getThreads = getThreads;
 const getThread = (threadId) => __awaiter(void 0, void 0, void 0, function* () {
@@ -205,36 +228,59 @@ const deleteThread = (idThread, userId) => __awaiter(void 0, void 0, void 0, fun
     return true;
 });
 exports.deleteThread = deleteThread;
-const getReplies = (threadId) => __awaiter(void 0, void 0, void 0, function* () {
-    return yield db_1.default.thread.findMany({
-        where: {
-            threadId,
-        },
-        orderBy: {
-            id: "desc",
-        },
-        include: {
-            image: {
-                select: {
-                    image: true,
+const getReplies = (threadId, page, limit) => __awaiter(void 0, void 0, void 0, function* () {
+    const shouldPaginate = page !== undefined || limit !== undefined;
+    const currentPage = Math.max(1, page || 1);
+    const currentLimit = Math.min(50, Math.max(1, limit || 10));
+    const [replies, total] = yield Promise.all([
+        db_1.default.thread.findMany(Object.assign(Object.assign({ where: {
+                threadId,
+            }, orderBy: {
+                id: "desc",
+            } }, (shouldPaginate
+            ? {
+                skip: (currentPage - 1) * currentLimit,
+                take: currentLimit,
+            }
+            : {})), { include: {
+                image: {
+                    select: {
+                        image: true,
+                    },
                 },
-            },
-            author: {
-                include: {
-                    profile: {
-                        select: {
-                            avatar: true,
+                author: {
+                    include: {
+                        profile: {
+                            select: {
+                                avatar: true,
+                            },
                         },
                     },
                 },
-            },
-            _count: {
-                select: {
-                    replies: true,
-                    like: true,
+                _count: {
+                    select: {
+                        replies: true,
+                        like: true,
+                    },
                 },
+            } })),
+        db_1.default.thread.count({
+            where: {
+                threadId,
             },
+        }),
+    ]);
+    const effectiveLimit = shouldPaginate ? currentLimit : total || 1;
+    const totalPages = Math.ceil(total / effectiveLimit);
+    return {
+        replies,
+        pagination: {
+            page: shouldPaginate ? currentPage : 1,
+            limit: effectiveLimit,
+            total,
+            totalPages,
+            hasNextPage: shouldPaginate ? currentPage * currentLimit < total : false,
         },
-    });
+    };
 });
 exports.getReplies = getReplies;

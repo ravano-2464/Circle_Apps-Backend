@@ -1,40 +1,79 @@
 import db from "../db";
 import { IThread } from "../types/app";
 
-export const getThreads = async () => {
-  return await db.thread.findMany({
-    where: {
-      threadId: null,
-    },
-    orderBy: {
-      id: "desc",
-    },
-    include: {
-      image: {
-        select: {
-          image: true,
-        },
+export interface IPaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+}
+
+export const getThreads = async (page?: number, limit?: number) => {
+  const shouldPaginate = page !== undefined || limit !== undefined;
+  const currentPage = Math.max(1, page || 1);
+  const currentLimit = Math.min(50, Math.max(1, limit || 10));
+
+  const [threads, total] = await Promise.all([
+    db.thread.findMany({
+      where: {
+        threadId: null,
       },
-      author: {
-        select: {
-          id: true,
-          username: true,
-          fullname: true,
-          profile: {
-            select: {
-              avatar: true,
+      orderBy: {
+        id: "desc",
+      },
+      ...(shouldPaginate
+        ? {
+            skip: (currentPage - 1) * currentLimit,
+            take: currentLimit,
+          }
+        : {}),
+      include: {
+        image: {
+          select: {
+            image: true,
+          },
+        },
+        author: {
+          select: {
+            id: true,
+            username: true,
+            fullname: true,
+            profile: {
+              select: {
+                avatar: true,
+              },
             },
           },
         },
-      },
-      _count: {
-        select: {
-          replies: true,
-          like: true,
+        _count: {
+          select: {
+            replies: true,
+            like: true,
+          },
         },
       },
-    },
-  });
+    }),
+    db.thread.count({
+      where: {
+        threadId: null,
+      },
+    }),
+  ]);
+
+  const effectiveLimit = shouldPaginate ? currentLimit : total || 1;
+  const totalPages = Math.ceil(total / effectiveLimit);
+
+  return {
+    threads,
+    pagination: {
+      page: shouldPaginate ? currentPage : 1,
+      limit: effectiveLimit,
+      total,
+      totalPages,
+      hasNextPage: shouldPaginate ? currentPage * currentLimit < total : false,
+    } satisfies IPaginationMeta,
+  };
 };
 
 export const getThread = async (threadId: number) => {
@@ -200,35 +239,70 @@ export const deleteThread = async (idThread: number, userId: number) => {
   return true;
 };
 
-export const getReplies = async (threadId: number) => {
-  return await db.thread.findMany({
-    where: {
-      threadId,
-    },
-    orderBy: {
-      id: "desc",
-    },
-    include: {
-      image: {
-        select: {
-          image: true,
-        },
+export const getReplies = async (
+  threadId: number,
+  page?: number,
+  limit?: number
+) => {
+  const shouldPaginate = page !== undefined || limit !== undefined;
+  const currentPage = Math.max(1, page || 1);
+  const currentLimit = Math.min(50, Math.max(1, limit || 10));
+
+  const [replies, total] = await Promise.all([
+    db.thread.findMany({
+      where: {
+        threadId,
       },
-      author: {
-        include: {
-          profile: {
-            select: {
-              avatar: true,
+      orderBy: {
+        id: "desc",
+      },
+      ...(shouldPaginate
+        ? {
+            skip: (currentPage - 1) * currentLimit,
+            take: currentLimit,
+          }
+        : {}),
+      include: {
+        image: {
+          select: {
+            image: true,
+          },
+        },
+        author: {
+          include: {
+            profile: {
+              select: {
+                avatar: true,
+              },
             },
           },
         },
-      },
-      _count: {
-        select: {
-          replies: true,
-          like: true,
+        _count: {
+          select: {
+            replies: true,
+            like: true,
+          },
         },
       },
-    },
-  });
+    }),
+    db.thread.count({
+      where: {
+        threadId,
+      },
+    }),
+  ]);
+
+  const effectiveLimit = shouldPaginate ? currentLimit : total || 1;
+  const totalPages = Math.ceil(total / effectiveLimit);
+
+  return {
+    replies,
+    pagination: {
+      page: shouldPaginate ? currentPage : 1,
+      limit: effectiveLimit,
+      total,
+      totalPages,
+      hasNextPage: shouldPaginate ? currentPage * currentLimit < total : false,
+    } satisfies IPaginationMeta,
+  };
 };

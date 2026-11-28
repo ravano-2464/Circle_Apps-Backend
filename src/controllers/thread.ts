@@ -4,17 +4,19 @@ import * as threadServices from "../services/thread";
 
 export const getThreads = async (req: Request, res: Response) => {
   try {
-    const threads = await threadServices.getThreads();
+    const page = req.query.page ? Number(req.query.page) : undefined;
+    const limit = req.query.limit ? Number(req.query.limit) : undefined;
 
-    // const timeDistance = formatDistanceToNow(new Date(threads.create), {
-    //   addSuffix: true,
-    // });
-    // console.log(timeDistance);
+    const { threads, pagination } = await threadServices.getThreads(
+      page,
+      limit
+    );
 
     res.json({
       status: true,
       message: "success",
       data: threads,
+      pagination,
     });
   } catch (error) {
     const err = error as unknown as Error;
@@ -117,12 +119,20 @@ export const createThread = async (req: Request, res: Response) => {
 export const getReplies = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const replies = await threadServices.getReplies(+id);
+    const page = req.query.page ? Number(req.query.page) : undefined;
+    const limit = req.query.limit ? Number(req.query.limit) : undefined;
+
+    const { replies, pagination } = await threadServices.getReplies(
+      +id,
+      page,
+      limit
+    );
 
     res.json({
       status: true,
       message: "success",
       data: replies,
+      pagination,
     });
   } catch (error) {
     const err = error as unknown as Error;

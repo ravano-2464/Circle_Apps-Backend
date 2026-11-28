@@ -117,11 +117,12 @@ exports.getUsers = getUsers;
 const searchUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         const { query } = req.query;
-        const userResult = yield userService.searchUsers(query);
+        const userId = res.locals.user;
+        const userResult = yield userService.searchUsers(query, userId);
         res.json({
             status: true,
             message: "success",
-            data: userResult
+            data: userResult,
         });
     }
     catch (error) {
@@ -129,7 +130,7 @@ const searchUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () 
         console.log(err);
         res.status(500).json({
             status: false,
-            message: err.message
+            message: err.message,
         });
     }
 });

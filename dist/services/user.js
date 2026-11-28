@@ -119,21 +119,30 @@ exports.getUsers = getUsers;
 //     },
 //   });
 // };
-const searchUsers = (query) => __awaiter(void 0, void 0, void 0, function* () {
+const searchUsers = (query, userId) => __awaiter(void 0, void 0, void 0, function* () {
     return yield db_1.default.user.findMany({
         where: {
-            OR: [
+            AND: [
                 {
-                    username: {
-                        contains: query,
-                        mode: "insensitive",
+                    id: {
+                        not: userId,
                     },
                 },
                 {
-                    fullname: {
-                        contains: query,
-                        mode: "insensitive",
-                    },
+                    OR: [
+                        {
+                            username: {
+                                contains: query,
+                                mode: "insensitive",
+                            },
+                        },
+                        {
+                            fullname: {
+                                contains: query,
+                                mode: "insensitive",
+                            },
+                        },
+                    ],
                 },
             ],
         },

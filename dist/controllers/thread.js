@@ -37,15 +37,14 @@ const threadServices = __importStar(require("../services/thread"));
 // const { formatDistanceToNow } = require('date-fns');
 const getThreads = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
-        const threads = yield threadServices.getThreads();
-        // const timeDistance = formatDistanceToNow(new Date(threads.create), {
-        //   addSuffix: true,
-        // });
-        // console.log(timeDistance);
+        const page = req.query.page ? Number(req.query.page) : undefined;
+        const limit = req.query.limit ? Number(req.query.limit) : undefined;
+        const { threads, pagination } = yield threadServices.getThreads(page, limit);
         res.json({
             status: true,
             message: "success",
             data: threads,
+            pagination,
         });
     }
     catch (error) {
@@ -142,11 +141,14 @@ exports.createThread = createThread;
 const getReplies = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         const { id } = req.params;
-        const replies = yield threadServices.getReplies(+id);
+        const page = req.query.page ? Number(req.query.page) : undefined;
+        const limit = req.query.limit ? Number(req.query.limit) : undefined;
+        const { replies, pagination } = yield threadServices.getReplies(+id, page, limit);
         res.json({
             status: true,
             message: "success",
             data: replies,
+            pagination,
         });
     }
     catch (error) {

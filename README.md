@@ -75,6 +75,7 @@ This is the backend service for **Circle App**, providing secure authentication,
    Create a `.env` file in the root directory:
    ```env
    PORT=3000
+   DATABASE_URL="postgresql://USER:PASSWORD@HOST:PORT/DATABASE"
    POSTGRES_URL="postgresql://USER:PASSWORD@HOST:PORT/DATABASE"
    JWT_SECRET="your_jwt_secret"
    SECRET_KEY="your_secret_key"
@@ -88,12 +89,28 @@ This is the backend service for **Circle App**, providing secure authentication,
    FRONTEND_URL="http://localhost:5173"
    ```
 
-4. **Run in development mode:**
+4. **Setup Prisma Schema & Generate Prisma Client:**
+   > **Note:** This repository does not include a pre-committed `prisma/schema.prisma` file. Running `npx prisma generate` without it will show a warning (`We could not find your Prisma schema at prisma/schema.prisma`).
+
+   - **If your PostgreSQL database already has existing tables** (e.g., Supabase / Railway / local PostgreSQL):
+     ```bash
+     npx prisma init --datasource-provider postgresql
+     # Ensure DATABASE_URL in .env points to your PostgreSQL database, then introspect:
+     npx prisma db pull
+     npx prisma generate
+     ```
+   - **If you are starting from an empty database**, define your models (`User`, `Profile`, `Thread`, `ThreadImage`, `Like`, `Follow`) in `prisma/schema.prisma` and run:
+     ```bash
+     npx prisma migrate dev --name init
+     npx prisma generate
+     ```
+
+5. **Run in development mode:**
    ```bash
    npm run dev
    ```
 
-5. **Build & run for production:**
+6. **Build & run for production:**
    ```bash
    npm run build
    npm start

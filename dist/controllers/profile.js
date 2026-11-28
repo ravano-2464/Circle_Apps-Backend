@@ -49,12 +49,16 @@ const updateProfile = (req, res) => __awaiter(void 0, void 0, void 0, function* 
             const cover = files.cover[0].filename;
             body.cover = cover;
             const cloudinaryRes = yield cloudinary_1.v2.uploader.upload("./src/uploads/" + cover);
+            //log
+            //  console.log({cloudinaryRes});
             body.cover = cloudinaryRes.secure_url;
         }
         if (files.avatar && files.avatar.length > 0) {
             const avatar = files.avatar[0].filename;
             body.avatar = avatar;
             const cloudinaryRes = yield cloudinary_1.v2.uploader.upload("./src/uploads/" + avatar);
+            //log
+            // console.log({cloudinaryRes});
             body.avatar = cloudinaryRes.secure_url;
         }
         yield profileServices.updateProfile(userId, body);
@@ -80,7 +84,7 @@ const getProfile = (req, res) => __awaiter(void 0, void 0, void 0, function* () 
         const profile = yield profileServices.getProfile(userId);
         res.json({
             status: true,
-            message: "success ambil profel",
+            message: "success ambil profile",
             data: profile,
         });
     }
