@@ -14,37 +14,71 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.resetPassword = exports.forgotPassword = void 0;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+const db_1 = __importDefault(require("../db"));
 const email_1 = require("../services/email");
-const jwtutils_1 = require("../utils/jwtutils");
-const users = [
-    { email: "user@example.com", password: "123456" },
-]; // Dummy data
+const jwtUtils_1 = require("../utils/jwtUtils");
 const forgotPassword = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const { email } = req.body;
-    const user = users.find((u) => u.email === email);
-    if (!user) {
-        return res.status(404).json({ message: "Email not registered" });
-    }
-    const token = jsonwebtoken_1.default.sign({ email }, process.env.JWT_SECRET, {
-        expiresIn: "15m",
-    });
-    yield (0, email_1.sendResetPasswordEmail)(email, token);
-    res.status(200).json({ message: "Reset password instructions sent to email" });
-});
-exports.forgotPassword = forgotPassword;
-const resetPassword = (req, res) => {
-    const { token, newPassword } = req.body;
     try {
-        const decoded = (0, jwtutils_1.verifyToken)(token);
-        const user = users.find((u) => u.email === decoded.email);
-        if (!user) {
-            return res.status(404).json({ message: "Invalid token" });
+        const { email } = req.body;
+        if (!email) {
+            return res.status(400).json({ status: false, message: "Email is required" });
         }
-        user.password = (0, jwtutils_1.hashPassword)(newPassword);
-        res.status(200).json({ message: "Password reset successfully" });
+        const user = yield db_1.default.user.findUnique({
+            where: { email },
+        });
+        if (!user) {
+            return res.status(404).json({ status: false, message: "Email not registered" });
+        }
+        const token = jsonwebtoken_1.default.sign({ email: user.email }, (0, jwtUtils_1.getJwtSecret)(), {
+            expiresIn: "15m",
+        });
+        yield (0, email_1.sendResetPasswordEmail)(user.email, token);
+        return res.status(200).json({
+            status: true,
+            message: "Reset password instructions sent to email",
+        });
     }
     catch (error) {
-        res.status(400).json({ message: "Invalid or expired token" });
+        const err = error;
+        console.log(err);
+        return res.status(500).json({ status: false, message: err.message });
     }
-};
+});
+exports.forgotPassword = forgotPassword;
+const resetPassword = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        const { token, newPassword } = req.body;
+        if (!token || !newPassword) {
+            return res.status(400).json({
+                status: false,
+                message: "Token and newPassword are required",
+            });
+        }
+        const decoded = (0, jwtUtils_1.verifyToken)(token);
+        if (!(decoded === null || decoded === void 0 ? void 0 : decoded.email)) {
+            return res.status(400).json({ status: false, message: "Invalid token" });
+        }
+        const user = yield db_1.default.user.findUnique({
+            where: { email: decoded.email },
+        });
+        if (!user) {
+            return res.status(404).json({ status: false, message: "User not found" });
+        }
+        const hashedPassword = (0, jwtUtils_1.hashPassword)(newPassword);
+        yield db_1.default.user.update({
+            where: { id: user.id },
+            data: { password: hashedPassword },
+        });
+        return res.status(200).json({
+            status: true,
+            message: "Password reset successfully",
+        });
+    }
+    catch (error) {
+        return res.status(400).json({
+            status: false,
+            message: "Invalid or expired token",
+        });
+    }
+});
 exports.resetPassword = resetPassword;

@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { AuthMiddlewareData } from "../types/app";
+import { getJwtSecret } from "../utils/jwtUtils";
 
 const authentication = (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -11,14 +12,15 @@ const authentication = (req: Request, res: Response, next: NextFunction) => {
       return res.status(401).json({ status: false, message: "Unauthorized" });
     }
 
-    const decoded = jwt.verify(token, process.env.SECRET_KEY!);
+    const secret = getJwtSecret();
+    const decoded = jwt.verify(token, secret);
 
     if (!decoded) {
-      return res.status(401).json({ status: false, message: "Unauthorized"});
+      return res.status(401).json({ status: false, message: "Unauthorized" });
     }
 
     res.locals.user = (decoded as AuthMiddlewareData).id;
-    res.locals.loginSession = jwt.verify(token, process.env.SECRET_KEY!)
+    res.locals.loginSession = decoded;
 
     next();
   } catch (error) {

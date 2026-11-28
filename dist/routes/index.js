@@ -4,12 +4,14 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
+const authRouter_1 = __importDefault(require("./authRouter"));
 const userRouter_1 = __importDefault(require("./userRouter"));
 const profileRouter_1 = __importDefault(require("./profileRouter"));
 const threadRouter_1 = __importDefault(require("./threadRouter"));
 const likeRouter_1 = __importDefault(require("./likeRouter"));
 const followRouter_1 = __importDefault(require("./followRouter"));
 const router = (0, express_1.Router)();
+router.use("/", authRouter_1.default);
 router.use("/", userRouter_1.default);
 router.use("/", profileRouter_1.default);
 router.use("/", threadRouter_1.default);

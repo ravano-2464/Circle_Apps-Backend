@@ -40,6 +40,7 @@ const db_1 = __importDefault(require("../db"));
 const bcrypt = __importStar(require("bcrypt"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const register_1 = require("../libs/validation/register");
+const jwtUtils_1 = require("../utils/jwtUtils");
 const register = (payload) => __awaiter(void 0, void 0, void 0, function* () {
     const { error, value } = register_1.registerValidation.validate(payload);
     if (error) {
@@ -79,7 +80,7 @@ const login = (username, password) => __awaiter(void 0, void 0, void 0, function
     if (!isMatch) {
         throw new Error("User or password is not valid");
     }
-    const token = jsonwebtoken_1.default.sign({ id: user.id }, process.env.SECRET_KEY, {
+    const token = jsonwebtoken_1.default.sign({ id: user.id }, (0, jwtUtils_1.getJwtSecret)(), {
         expiresIn: "3h",
     });
     return token;

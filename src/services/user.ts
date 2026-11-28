@@ -3,6 +3,7 @@ import * as bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { IRegister } from "../types/app";
 import { registerValidation } from "../libs/validation/register";
+import { getJwtSecret } from "../utils/jwtUtils";
 
 export const register = async (payload: IRegister) => {
   const { error, value } = registerValidation.validate(payload);
@@ -59,7 +60,7 @@ export const login = async (
     throw new Error("User or password is not valid");
   }
 
-  const token = jwt.sign({ id: user.id }, process.env.SECRET_KEY!, {
+  const token = jwt.sign({ id: user.id }, getJwtSecret(), {
     expiresIn: "3h",
   });
 
