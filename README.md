@@ -89,21 +89,11 @@ This is the backend service for **Circle App**, providing secure authentication,
    FRONTEND_URL="http://localhost:5173"
    ```
 
-4. **Setup Prisma Schema & Generate Prisma Client:**
-   > **Note:** This repository does not include a pre-committed `prisma/schema.prisma` file. Running `npx prisma generate` without it will show a warning (`We could not find your Prisma schema at prisma/schema.prisma`).
-
-   - **If your PostgreSQL database already has existing tables** (e.g., Supabase / Railway / local PostgreSQL):
-     ```bash
-     npx prisma init --datasource-provider postgresql
-     # Ensure DATABASE_URL in .env points to your PostgreSQL database, then introspect:
-     npx prisma db pull
-     npx prisma generate
-     ```
-   - **If you are starting from an empty database**, define your models (`User`, `Profile`, `Thread`, `ThreadImage`, `Like`, `Follow`) in `prisma/schema.prisma` and run:
-     ```bash
-     npx prisma migrate dev --name init
-     npx prisma generate
-     ```
+4. **Run Prisma Migrations & Generate Prisma Client:**
+   ```bash
+   npx prisma migrate deploy
+   npx prisma generate
+   ```
 
 5. **Run in development mode:**
    ```bash

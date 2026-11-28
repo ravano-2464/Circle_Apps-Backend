@@ -1,0 +1,66 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique
+  fullname  String
+  email     String   @unique
+  password  String
+  follower  Follow[] @relation("follower")
+  following Follow[] @relation("following")
+  like      Like[]
+  profile   Profile?
+  thread    Thread[]
+}
+
+model Profile {
+  id     Int     @id @default(autoincrement())
+  userId Int     @unique
+  avatar String?
+  cover  String?
+  bio    String?
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Thread {
+  id       Int           @id @default(autoincrement())
+  content  String?
+  userId   Int
+  threadId Int?
+  create   DateTime      @default(now())
+  like     Like[]
+  parent   Thread?       @relation("ThreadReplies", fields: [threadId], references: [id], onDelete: Cascade)
+  replies  Thread[]      @relation("ThreadReplies")
+  author   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  image    ThreadImage[]
+}
+
+model ThreadImage {
+  id       Int    @id @default(autoincrement())
+  image    String
+  threadId Int
+  thread   Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+}
+
+model Like {
+  id       Int    @id @default(autoincrement())
+  threadId Int
+  userId   Int
+  thread   Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Follow {
+  id          Int  @id @default(autoincrement())
+  followerId  Int
+  followingId Int
+  follower    User @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+}
