@@ -3,11 +3,41 @@ import { v2 as cloudinary } from "cloudinary";
 import { Request, Response, NextFunction } from "express";
 import cloudinaryConfig from "../libs/cloudinary";
 import path from "path";
+import fs from "fs";
 
 cloudinaryConfig();
+
+const uploadDir = "./src/uploads";
+
+const removeTempFile = (filePath: string) => {
+  try {
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+  } catch (cleanupError) {
+    console.error(`Failed to remove temp file ${filePath}:`, cleanupError);
+  }
+};
+
+const cleanupUploadedFiles = (files?: {
+  [fieldName: string]: Express.Multer.File[];
+}) => {
+  if (!files) return;
+  Object.values(files)
+    .flat()
+    .forEach((file) => {
+      if (file?.path) {
+        removeTempFile(file.path);
+      }
+    });
+};
+
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
-    cb(null, "./src/uploads");
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    cb(null, uploadDir);
   },
   filename: function (req, file, cb) {
     const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
@@ -17,6 +47,7 @@ const storage = multer.diskStorage({
     );
   },
 });
+
 const upload = multer({
   storage,
   limits: {
@@ -58,27 +89,22 @@ const multerMiddleware = () => {
         });
       }
 
-      if (req.files) {
+      const files = req.files as
+        | { [fieldName: string]: Express.Multer.File[] }
+        | undefined;
+
+      if (files) {
         try {
-          const files = req.files as {
-            [fieldName: string]: Express.Multer.File[];
-          };
           const { image, avatar, cover } = files;
           if (image && image.length > 0) {
             const imagesUrls = await Promise.all(
               image.map(async (img) => {
-                try {
-                  const imageUrl = await cloudinary.uploader.upload(img.path, {
-                    folder: "Threads",
-                  });
-                  const images = {
-                    image: imageUrl.secure_url,
-                  };
-                  return images;
-                } catch (error) {
-                  console.log(error);
-                  throw error;
-                }
+                const imageUrl = await cloudinary.uploader.upload(img.path, {
+                  folder: "Threads",
+                });
+                return {
+                  image: imageUrl.secure_url,
+                };
               })
             );
             req.body.images = imagesUrls;
@@ -99,6 +125,8 @@ const multerMiddleware = () => {
           }
         } catch (error) {
           console.log(error);
+        } finally {
+          cleanupUploadedFiles(files);
         }
       }
 
