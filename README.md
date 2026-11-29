@@ -36,7 +36,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 - ⚡ **Real-Time Engine (`Socket.io`)**
   - Authenticated WebSocket rooms (`user:${userId}`) for instant **Direct Messages** (`receive_message`), **Notifications** (`new_notification`), and **Follow/Followers** updates (`follow_updated`).
 
-- 📊 **Live Server Telemetry Dashboard (`GET /`)**
+- 📊 **Live Server Telemetry Dashboard (`GET /`) & Interactive API Docs (`GET /api-docs`)**
   - Real-time Server-Sent Events (SSE) monitor displaying **Success (`2xx/3xx`)**, **Warning (`4xx`)**, and **Error (`5xx`)** request counts, latency, RAM/DB health, HTML5 Canvas **Live Traffic Timeline**, and **Status Distribution** donut chart.
 
 - 🖼️ **Media Upload Pipeline (`Multer` + `Cloudinary`)**
@@ -59,6 +59,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | **Auth & Security** | `jsonwebtoken 9.0.2`, `bcrypt 5.1.1`, `helmet 8.3.0`, `express-rate-limit 8.7.5`, `cors 2.8.5`, `joi 17.12.3` |
 | **Uploads & Storage** | `multer 1.4.5-lts.1`, `cloudinary 2.2.0` |
 | **Email & Utilities** | `nodemailer 6.9.16`, `date-fns 3.6.0`, `dotenv 16.4.5` |
+| **API Docs** | `swagger-jsdoc`, `swagger-ui-express` (`GET /api-docs` & `GET /api-docs.json`) |
 | **Testing** | `vitest 5.1.2`, `supertest`, `@types/supertest` |
 
 ---

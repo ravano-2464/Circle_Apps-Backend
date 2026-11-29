@@ -2,7 +2,9 @@ import express from "express";
 import path from "path";
 import cors from "cors";
 import helmet from "helmet";
+import swaggerUi from "swagger-ui-express";
 import router from "./routes";
+import { swaggerSpec } from "./docs/swagger";
 import { apiLimiter } from "./middlewares/rateLimiter";
 import {
   getServerSnapshot,
@@ -68,6 +70,21 @@ export const createApp = () => {
       clearInterval(heartbeat);
     });
   });
+
+  app.get("/api-docs.json", (_req, res) => {
+    res.json(swaggerSpec);
+  });
+
+  app.use(
+    "/api-docs",
+    swaggerUi.serve,
+    swaggerUi.setup(swaggerSpec, {
+      customSiteTitle: "Circle Apps API Docs",
+      swaggerOptions: {
+        persistAuthorization: true,
+      },
+    })
+  );
 
   app.use(router);
 

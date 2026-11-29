@@ -1,0 +1,764 @@
+import swaggerJsdoc from "swagger-jsdoc";
+
+const bearerSecurity = [{ bearerAuth: [] }];
+
+const errorResponse = {
+  type: "object",
+  properties: {
+    status: { type: "boolean", example: false },
+    message: { type: "string", example: "Error message" },
+  },
+};
+
+const options: swaggerJsdoc.Options = {
+  definition: {
+    openapi: "3.0.3",
+    info: {
+      title: "Circle Apps REST API",
+      version: "1.0.0",
+      description:
+        "Interactive REST API documentation for Circle Apps (Auth, Users, Profiles, Threads, Replies, Reposts, Pinned Threads, Likes, Follows, Notifications, Bookmarks, Direct Messages, and Server Telemetry).",
+    },
+    servers: [
+      {
+        url: "/",
+        description: "Current server",
+      },
+    ],
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: "http",
+          scheme: "bearer",
+          bearerFormat: "JWT",
+          description: "Enter JWT token obtained from POST /login",
+        },
+      },
+      schemas: {
+        ErrorResponse: errorResponse,
+        RegisterRequest: {
+          type: "object",
+          required: ["fullname", "username", "email", "password"],
+          properties: {
+            fullname: { type: "string", example: "Jane Doe" },
+            username: { type: "string", example: "janedoe" },
+            email: { type: "string", format: "email", example: "jane@example.com" },
+            password: { type: "string", format: "password", example: "Secret123!" },
+          },
+        },
+        LoginRequest: {
+          type: "object",
+          required: ["username", "password"],
+          properties: {
+            username: { type: "string", example: "janedoe" },
+            password: { type: "string", format: "password", example: "Secret123!" },
+          },
+        },
+        ForgotPasswordRequest: {
+          type: "object",
+          required: ["email"],
+          properties: {
+            email: { type: "string", format: "email", example: "jane@example.com" },
+          },
+        },
+        ResetPasswordRequest: {
+          type: "object",
+          required: ["token", "newPassword"],
+          properties: {
+            token: { type: "string", example: "reset-token-string" },
+            newPassword: { type: "string", format: "password", example: "NewSecret123!" },
+          },
+        },
+        ThreadIdBody: {
+          type: "object",
+          required: ["threadId"],
+          properties: {
+            threadId: { type: "integer", example: 1 },
+          },
+        },
+        RepostBody: {
+          type: "object",
+          required: ["threadId"],
+          properties: {
+            threadId: { type: "integer", example: 1 },
+            content: {
+              type: "string",
+              nullable: true,
+              example: "Optional quote comment",
+            },
+          },
+        },
+        UpdateThreadBody: {
+          type: "object",
+          required: ["content"],
+          properties: {
+            content: { type: "string", example: "Updated thread content" },
+          },
+        },
+        FollowBody: {
+          type: "object",
+          required: ["followingId"],
+          properties: {
+            followingId: { type: "integer", example: 2 },
+          },
+        },
+        SendMessageBody: {
+          type: "object",
+          required: ["receiverId", "content"],
+          properties: {
+            receiverId: { type: "integer", example: 2 },
+            content: { type: "string", example: "Hello!" },
+          },
+        },
+      },
+    },
+    tags: [
+      { name: "Auth", description: "Authentication & password recovery" },
+      { name: "Users", description: "User directory & search" },
+      { name: "Profile", description: "User profile & avatar/cover uploads" },
+      { name: "Threads", description: "Threads, replies, reposts, pinning & search" },
+      { name: "Likes", description: "Thread likes" },
+      { name: "Follows", description: "Followers & following relationships" },
+      { name: "Notifications", description: "User notifications" },
+      { name: "Bookmarks", description: "Saved thread bookmarks" },
+      { name: "Messages", description: "Direct messages" },
+      { name: "System", description: "Server telemetry" },
+    ],
+    paths: {
+      "/register": {
+        post: {
+          tags: ["Auth"],
+          summary: "Register a new user",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/RegisterRequest" },
+              },
+            },
+          },
+          responses: {
+            201: { description: "User registered successfully" },
+            400: { description: "Validation or duplicate user error" },
+          },
+        },
+      },
+      "/login": {
+        post: {
+          tags: ["Auth"],
+          summary: "Login and obtain JWT token",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/LoginRequest" },
+              },
+            },
+          },
+          responses: {
+            200: { description: "Authenticated with JWT token" },
+            401: { description: "Invalid credentials" },
+          },
+        },
+      },
+      "/auth/check": {
+        get: {
+          tags: ["Auth"],
+          summary: "Verify current JWT token",
+          security: bearerSecurity,
+          responses: {
+            200: { description: "Token is valid" },
+            401: { description: "Unauthorized" },
+          },
+        },
+      },
+      "/forgot-password": {
+        post: {
+          tags: ["Auth"],
+          summary: "Request password reset email",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ForgotPasswordRequest" },
+              },
+            },
+          },
+          responses: {
+            200: { description: "Reset email processed" },
+          },
+        },
+      },
+      "/reset-password": {
+        post: {
+          tags: ["Auth"],
+          summary: "Reset password with token",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ResetPasswordRequest" },
+              },
+            },
+          },
+          responses: {
+            200: { description: "Password reset successfully" },
+            400: { description: "Invalid or expired token" },
+          },
+        },
+      },
+
+      "/users": {
+        get: {
+          tags: ["Users"],
+          summary: "List users",
+          security: bearerSecurity,
+          responses: { 200: { description: "List of users" } },
+        },
+      },
+      "/search-user": {
+        get: {
+          tags: ["Users"],
+          summary: "Search users by query",
+          parameters: [
+            {
+              name: "query",
+              in: "query",
+              required: false,
+              schema: { type: "string" },
+            },
+          ],
+          responses: { 200: { description: "Matching users" } },
+        },
+      },
+      "/user-detail/{userId}": {
+        get: {
+          tags: ["Users"],
+          summary: "Get user details by ID",
+          parameters: [
+            {
+              name: "userId",
+              in: "path",
+              required: true,
+              schema: { type: "integer" },
+            },
+          ],
+          responses: { 200: { description: "User detail" } },
+        },
+      },
+      "/user-username/{username}": {
+        get: {
+          tags: ["Users"],
+          summary: "Get user by username",
+          parameters: [
+            {
+              name: "username",
+              in: "path",
+              required: true,
+              schema: { type: "string" },
+            },
+          ],
+          responses: { 200: { description: "User detail" } },
+        },
+      },
+      "/user-suggest": {
+        get: {
+          tags: ["Users"],
+          summary: "Get suggested users to follow",
+          security: bearerSecurity,
+          responses: { 200: { description: "Suggested users" } },
+        },
+      },
+
+      "/profile": {
+        get: {
+          tags: ["Profile"],
+          summary: "Get authenticated user's profile",
+          security: bearerSecurity,
+          responses: { 200: { description: "Current user profile" } },
+        },
+        patch: {
+          tags: ["Profile"],
+          summary: "Update profile (bio, fullname, username, avatar, cover)",
+          security: bearerSecurity,
+          requestBody: {
+            content: {
+              "multipart/form-data": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    fullname: { type: "string" },
+                    username: { type: "string" },
+                    bio: { type: "string" },
+                    avatar: { type: "string", format: "binary" },
+                    cover: { type: "string", format: "binary" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { 200: { description: "Profile updated" } },
+        },
+      },
+      "/profile/{id}": {
+        get: {
+          tags: ["Profile"],
+          summary: "Get profile by user ID (authenticated)",
+          security: bearerSecurity,
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "integer" } },
+          ],
+          responses: { 200: { description: "User profile" } },
+        },
+      },
+      "/detail-profile/{userId}": {
+        get: {
+          tags: ["Profile"],
+          summary: "Get public profile details by user ID",
+          parameters: [
+            {
+              name: "userId",
+              in: "path",
+              required: true,
+              schema: { type: "integer" },
+            },
+          ],
+          responses: { 200: { description: "Public profile details" } },
+        },
+      },
+      "/all-profile": {
+        get: {
+          tags: ["Profile"],
+          summary: "Get all user profiles",
+          responses: { 200: { description: "All profiles" } },
+        },
+      },
+
+      "/thread": {
+        post: {
+          tags: ["Threads"],
+          summary: "Create a thread or reply (supports image uploads)",
+          security: bearerSecurity,
+          requestBody: {
+            content: {
+              "multipart/form-data": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    content: { type: "string" },
+                    threadId: {
+                      type: "integer",
+                      description: "Parent thread ID when posting a reply",
+                    },
+                    image: {
+                      type: "array",
+                      items: { type: "string", format: "binary" },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: { 201: { description: "Thread created" } },
+        },
+      },
+      "/thread/repost": {
+        post: {
+          tags: ["Threads"],
+          summary: "Repost or Quote a thread",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/RepostBody" },
+              },
+            },
+          },
+          responses: { 200: { description: "Repost toggled or quote created" } },
+        },
+      },
+      "/threads": {
+        get: {
+          tags: ["Threads"],
+          summary: "Get paginated feed threads",
+          parameters: [
+            { name: "page", in: "query", schema: { type: "integer", default: 1 } },
+            { name: "limit", in: "query", schema: { type: "integer", default: 10 } },
+          ],
+          responses: { 200: { description: "List of threads" } },
+        },
+      },
+      "/threads/following": {
+        get: {
+          tags: ["Threads"],
+          summary: "Get threads from followed users",
+          security: bearerSecurity,
+          parameters: [
+            { name: "page", in: "query", schema: { type: "integer", default: 1 } },
+            { name: "limit", in: "query", schema: { type: "integer", default: 10 } },
+          ],
+          responses: { 200: { description: "Following feed threads" } },
+        },
+      },
+      "/search-threads": {
+        get: {
+          tags: ["Threads"],
+          summary: "Search threads by text or media filter",
+          parameters: [
+            { name: "query", in: "query", schema: { type: "string" } },
+            { name: "media", in: "query", schema: { type: "boolean" } },
+          ],
+          responses: { 200: { description: "Matching threads" } },
+        },
+      },
+      "/threads/trending": {
+        get: {
+          tags: ["Threads"],
+          summary: "Get trending hashtags",
+          parameters: [
+            { name: "limit", in: "query", schema: { type: "integer", default: 5 } },
+          ],
+          responses: { 200: { description: "Trending hashtags" } },
+        },
+      },
+      "/threads/hashtag/{tag}": {
+        get: {
+          tags: ["Threads"],
+          summary: "Get threads by hashtag",
+          parameters: [
+            { name: "tag", in: "path", required: true, schema: { type: "string" } },
+          ],
+          responses: { 200: { description: "Threads matching hashtag" } },
+        },
+      },
+      "/thread/{id}": {
+        get: {
+          tags: ["Threads"],
+          summary: "Get single thread detail",
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "integer" } },
+          ],
+          responses: { 200: { description: "Thread detail" } },
+        },
+      },
+      "/my-thread": {
+        get: {
+          tags: ["Threads"],
+          summary: "Get authenticated user's threads",
+          security: bearerSecurity,
+          responses: { 200: { description: "User threads" } },
+        },
+      },
+      "/thread-user/{userId}": {
+        get: {
+          tags: ["Threads"],
+          summary: "Get threads by user ID (with pinned thread first)",
+          parameters: [
+            {
+              name: "userId",
+              in: "path",
+              required: true,
+              schema: { type: "integer" },
+            },
+          ],
+          responses: { 200: { description: "User threads" } },
+        },
+      },
+      "/replies/{id}": {
+        get: {
+          tags: ["Threads"],
+          summary: "Get replies for a thread",
+          security: bearerSecurity,
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "integer" } },
+            { name: "page", in: "query", schema: { type: "integer" } },
+            { name: "limit", in: "query", schema: { type: "integer" } },
+          ],
+          responses: { 200: { description: "Thread replies" } },
+        },
+      },
+      "/thread/{threadId}": {
+        patch: {
+          tags: ["Threads"],
+          summary: "Update own thread content",
+          security: bearerSecurity,
+          parameters: [
+            {
+              name: "threadId",
+              in: "path",
+              required: true,
+              schema: { type: "integer" },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UpdateThreadBody" },
+              },
+            },
+          },
+          responses: { 200: { description: "Thread updated" } },
+        },
+        delete: {
+          tags: ["Threads"],
+          summary: "Delete own thread",
+          security: bearerSecurity,
+          parameters: [
+            {
+              name: "threadId",
+              in: "path",
+              required: true,
+              schema: { type: "integer" },
+            },
+          ],
+          responses: { 200: { description: "Thread deleted" } },
+        },
+      },
+      "/thread/{threadId}/pin": {
+        patch: {
+          tags: ["Threads"],
+          summary: "Pin or unpin a thread on author's profile",
+          security: bearerSecurity,
+          parameters: [
+            {
+              name: "threadId",
+              in: "path",
+              required: true,
+              schema: { type: "integer" },
+            },
+          ],
+          responses: { 200: { description: "Pin state toggled" } },
+        },
+      },
+
+      "/like": {
+        post: {
+          tags: ["Likes"],
+          summary: "Toggle like on a thread",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ThreadIdBody" },
+              },
+            },
+          },
+          responses: { 200: { description: "Like toggled" } },
+        },
+      },
+      "/likes/{threadId}": {
+        get: {
+          tags: ["Likes"],
+          summary: "Get all likes for a thread",
+          security: bearerSecurity,
+          parameters: [
+            {
+              name: "threadId",
+              in: "path",
+              required: true,
+              schema: { type: "integer" },
+            },
+          ],
+          responses: { 200: { description: "Likes list" } },
+        },
+      },
+      "/like/{threadId}": {
+        get: {
+          tags: ["Likes"],
+          summary: "Check current user's like status on a thread",
+          security: bearerSecurity,
+          parameters: [
+            {
+              name: "threadId",
+              in: "path",
+              required: true,
+              schema: { type: "integer" },
+            },
+          ],
+          responses: { 200: { description: "Current like status" } },
+        },
+      },
+
+      "/follow": {
+        post: {
+          tags: ["Follows"],
+          summary: "Toggle follow/unfollow a user",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/FollowBody" },
+              },
+            },
+          },
+          responses: { 200: { description: "Follow toggled" } },
+        },
+      },
+      "/follower": {
+        get: {
+          tags: ["Follows"],
+          summary: "Get followers of authenticated user",
+          security: bearerSecurity,
+          responses: { 200: { description: "Followers list" } },
+        },
+      },
+      "/following": {
+        get: {
+          tags: ["Follows"],
+          summary: "Get users followed by authenticated user",
+          security: bearerSecurity,
+          responses: { 200: { description: "Following list" } },
+        },
+      },
+      "/following-by-id": {
+        post: {
+          tags: ["Follows"],
+          summary: "Check follow status by followingId",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/FollowBody" },
+              },
+            },
+          },
+          responses: { 200: { description: "Follow status" } },
+        },
+      },
+      "/user-not-follow": {
+        post: {
+          tags: ["Follows"],
+          summary: "Get users not yet followed",
+          security: bearerSecurity,
+          responses: { 200: { description: "Unfollowed users" } },
+        },
+      },
+
+      "/notifications": {
+        get: {
+          tags: ["Notifications"],
+          summary: "Get notifications for authenticated user",
+          security: bearerSecurity,
+          responses: { 200: { description: "Notifications list" } },
+        },
+      },
+      "/notifications/read-all": {
+        patch: {
+          tags: ["Notifications"],
+          summary: "Mark all notifications as read",
+          security: bearerSecurity,
+          responses: { 200: { description: "All notifications marked read" } },
+        },
+      },
+      "/notifications/{id}/read": {
+        patch: {
+          tags: ["Notifications"],
+          summary: "Mark a notification as read",
+          security: bearerSecurity,
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "integer" } },
+          ],
+          responses: { 200: { description: "Notification marked read" } },
+        },
+      },
+
+      "/bookmark": {
+        post: {
+          tags: ["Bookmarks"],
+          summary: "Toggle bookmark on a thread",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ThreadIdBody" },
+              },
+            },
+          },
+          responses: { 200: { description: "Bookmark toggled" } },
+        },
+      },
+      "/bookmarks": {
+        get: {
+          tags: ["Bookmarks"],
+          summary: "Get authenticated user's bookmarked threads",
+          security: bearerSecurity,
+          responses: { 200: { description: "Bookmarked threads" } },
+        },
+      },
+      "/bookmark/{threadId}": {
+        get: {
+          tags: ["Bookmarks"],
+          summary: "Get bookmark status for a thread",
+          security: bearerSecurity,
+          parameters: [
+            {
+              name: "threadId",
+              in: "path",
+              required: true,
+              schema: { type: "integer" },
+            },
+          ],
+          responses: { 200: { description: "Bookmark status" } },
+        },
+      },
+
+      "/messages/conversations": {
+        get: {
+          tags: ["Messages"],
+          summary: "Get DM conversations",
+          security: bearerSecurity,
+          responses: { 200: { description: "Conversations list" } },
+        },
+      },
+      "/messages/{partnerId}": {
+        get: {
+          tags: ["Messages"],
+          summary: "Get DM messages with a specific user",
+          security: bearerSecurity,
+          parameters: [
+            {
+              name: "partnerId",
+              in: "path",
+              required: true,
+              schema: { type: "integer" },
+            },
+          ],
+          responses: { 200: { description: "Messages list" } },
+        },
+      },
+      "/messages": {
+        post: {
+          tags: ["Messages"],
+          summary: "Send a direct message",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/SendMessageBody" },
+              },
+            },
+          },
+          responses: { 201: { description: "Message sent" } },
+        },
+      },
+
+      "/api/server-stats": {
+        get: {
+          tags: ["System"],
+          summary: "Get server telemetry snapshot",
+          responses: { 200: { description: "Telemetry snapshot JSON" } },
+        },
+      },
+    },
+  },
+  apis: [],
+};
+
+export const swaggerSpec = swaggerJsdoc(options);
