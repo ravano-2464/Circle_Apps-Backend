@@ -2,51 +2,28 @@ import multer from "multer";
 import { v2 as cloudinary } from "cloudinary";
 import { Request, Response, NextFunction } from "express";
 import cloudinaryConfig from "../libs/cloudinary";
-import path from "path";
-import fs from "fs";
 
 cloudinaryConfig();
 
-const uploadDir = "./src/uploads";
+const storage = multer.memoryStorage();
 
-const removeTempFile = (filePath: string) => {
-  try {
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
-    }
-  } catch (cleanupError) {
-    console.error(`Failed to remove temp file ${filePath}:`, cleanupError);
-  }
-};
-
-const cleanupUploadedFiles = (files?: {
-  [fieldName: string]: Express.Multer.File[];
-}) => {
-  if (!files) return;
-  Object.values(files)
-    .flat()
-    .forEach((file) => {
-      if (file?.path) {
-        removeTempFile(file.path);
+const uploadBufferToCloudinary = (
+  buffer: Buffer,
+  folder: string
+): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder },
+      (error, result) => {
+        if (error || !result) {
+          return reject(error || new Error("Cloudinary upload failed"));
+        }
+        resolve(result.secure_url);
       }
-    });
-};
-
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
-    cb(null, uploadDir);
-  },
-  filename: function (req, file, cb) {
-    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    cb(
-      null,
-      file.fieldname + "-" + uniqueSuffix + path.extname(file.originalname)
     );
-  },
-});
+    stream.end(buffer);
+  });
+};
 
 const upload = multer({
   storage,
@@ -99,34 +76,35 @@ const multerMiddleware = () => {
           if (image && image.length > 0) {
             const imagesUrls = await Promise.all(
               image.map(async (img) => {
-                const imageUrl = await cloudinary.uploader.upload(img.path, {
-                  folder: "Threads",
-                });
-                return {
-                  image: imageUrl.secure_url,
-                };
+                const secureUrl = await uploadBufferToCloudinary(
+                  img.buffer,
+                  "Threads"
+                );
+                return { image: secureUrl };
               })
             );
             req.body.images = imagesUrls;
           }
 
           if (avatar && avatar.length > 0) {
-            const avatarUrl = await cloudinary.uploader.upload(avatar[0].path, {
-              folder: "Profiles",
-            });
-            req.body.avatar = avatarUrl.secure_url;
+            req.body.avatar = await uploadBufferToCloudinary(
+              avatar[0].buffer,
+              "Profiles"
+            );
           }
 
           if (cover && cover.length > 0) {
-            const coverUrl = await cloudinary.uploader.upload(cover[0].path, {
-              folder: "Profiles",
-            });
-            req.body.cover = coverUrl.secure_url;
+            req.body.cover = await uploadBufferToCloudinary(
+              cover[0].buffer,
+              "Profiles"
+            );
           }
         } catch (error) {
           console.log(error);
-        } finally {
-          cleanupUploadedFiles(files);
+          return res.status(500).json({
+            status: false,
+            message: "Failed to upload media to Cloudinary",
+          });
         }
       }
 

@@ -34,38 +34,15 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getAllProfileUsers = exports.getProfileById = exports.getProfile = exports.updateProfile = void 0;
 const profileServices = __importStar(require("../services/profile"));
-const cloudinary_1 = require("cloudinary");
 const updateProfile = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         const userId = res.locals.user;
         const { body } = req;
-        if (!req.files) {
-            yield profileServices.updateProfile(userId, body);
-            res.json({ status: true, message: "success" });
-            return;
-        }
-        const files = req.files;
-        if (files.cover && files.cover.length > 0) {
-            const cover = files.cover[0].filename;
-            body.cover = cover;
-            const cloudinaryRes = yield cloudinary_1.v2.uploader.upload("./src/uploads/" + cover);
-            //log
-            //  console.log({cloudinaryRes});
-            body.cover = cloudinaryRes.secure_url;
-        }
-        if (files.avatar && files.avatar.length > 0) {
-            const avatar = files.avatar[0].filename;
-            body.avatar = avatar;
-            const cloudinaryRes = yield cloudinary_1.v2.uploader.upload("./src/uploads/" + avatar);
-            //log
-            // console.log({cloudinaryRes});
-            body.avatar = cloudinaryRes.secure_url;
-        }
-        yield profileServices.updateProfile(userId, body);
+        const updated = yield profileServices.updateProfile(userId, body);
         res.json({
             status: true,
-            message: "jfhskejfjsefuisnefksjnefuesuk",
-            data: body
+            message: "Profile updated successfully",
+            data: updated,
         });
     }
     catch (error) {

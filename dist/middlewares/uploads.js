@@ -15,43 +15,19 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const multer_1 = __importDefault(require("multer"));
 const cloudinary_1 = require("cloudinary");
 const cloudinary_2 = __importDefault(require("../libs/cloudinary"));
-const path_1 = __importDefault(require("path"));
-const fs_1 = __importDefault(require("fs"));
 (0, cloudinary_2.default)();
-const uploadDir = "./src/uploads";
-const removeTempFile = (filePath) => {
-    try {
-        if (fs_1.default.existsSync(filePath)) {
-            fs_1.default.unlinkSync(filePath);
-        }
-    }
-    catch (cleanupError) {
-        console.error(`Failed to remove temp file ${filePath}:`, cleanupError);
-    }
-};
-const cleanupUploadedFiles = (files) => {
-    if (!files)
-        return;
-    Object.values(files)
-        .flat()
-        .forEach((file) => {
-        if (file === null || file === void 0 ? void 0 : file.path) {
-            removeTempFile(file.path);
-        }
+const storage = multer_1.default.memoryStorage();
+const uploadBufferToCloudinary = (buffer, folder) => {
+    return new Promise((resolve, reject) => {
+        const stream = cloudinary_1.v2.uploader.upload_stream({ folder }, (error, result) => {
+            if (error || !result) {
+                return reject(error || new Error("Cloudinary upload failed"));
+            }
+            resolve(result.secure_url);
+        });
+        stream.end(buffer);
     });
 };
-const storage = multer_1.default.diskStorage({
-    destination: function (req, file, cb) {
-        if (!fs_1.default.existsSync(uploadDir)) {
-            fs_1.default.mkdirSync(uploadDir, { recursive: true });
-        }
-        cb(null, uploadDir);
-    },
-    filename: function (req, file, cb) {
-        const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-        cb(null, file.fieldname + "-" + uniqueSuffix + path_1.default.extname(file.originalname));
-    },
-});
 const upload = (0, multer_1.default)({
     storage,
     limits: {
@@ -98,33 +74,24 @@ const multerMiddleware = () => {
                     const { image, avatar, cover } = files;
                     if (image && image.length > 0) {
                         const imagesUrls = yield Promise.all(image.map((img) => __awaiter(void 0, void 0, void 0, function* () {
-                            const imageUrl = yield cloudinary_1.v2.uploader.upload(img.path, {
-                                folder: "Threads",
-                            });
-                            return {
-                                image: imageUrl.secure_url,
-                            };
+                            const secureUrl = yield uploadBufferToCloudinary(img.buffer, "Threads");
+                            return { image: secureUrl };
                         })));
                         req.body.images = imagesUrls;
                     }
                     if (avatar && avatar.length > 0) {
-                        const avatarUrl = yield cloudinary_1.v2.uploader.upload(avatar[0].path, {
-                            folder: "Profiles",
-                        });
-                        req.body.avatar = avatarUrl.secure_url;
+                        req.body.avatar = yield uploadBufferToCloudinary(avatar[0].buffer, "Profiles");
                     }
                     if (cover && cover.length > 0) {
-                        const coverUrl = yield cloudinary_1.v2.uploader.upload(cover[0].path, {
-                            folder: "Profiles",
-                        });
-                        req.body.cover = coverUrl.secure_url;
+                        req.body.cover = yield uploadBufferToCloudinary(cover[0].buffer, "Profiles");
                     }
                 }
                 catch (error) {
                     console.log(error);
-                }
-                finally {
-                    cleanupUploadedFiles(files);
+                    return res.status(500).json({
+                        status: false,
+                        message: "Failed to upload media to Cloudinary",
+                    });
                 }
             }
             next();
