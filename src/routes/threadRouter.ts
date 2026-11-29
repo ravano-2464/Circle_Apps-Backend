@@ -15,6 +15,7 @@ import {
   searchThreads,
   updateThread,
   repostThread,
+  togglePinThread,
 } from "../controllers/thread";
 
 const threadRouter = Router();
@@ -31,6 +32,7 @@ threadRouter.get("/my-thread", authentication, getMyThread);
 threadRouter.get("/thread-user/:userId", getThreadByUserId);
 threadRouter.get("/replies/:id", authentication, getReplies);
 threadRouter.patch("/thread/:threadId", authentication, updateThread);
+threadRouter.patch("/thread/:threadId/pin", authentication, togglePinThread);
 threadRouter.delete("/thread/:threadId", authentication, deleteThread);
 
 export default threadRouter;

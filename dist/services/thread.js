@@ -12,7 +12,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.repostThread = exports.updateThread = exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.getReplies = exports.deleteThread = exports.createThread = exports.getMyThreads = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
+exports.togglePinThread = exports.repostThread = exports.updateThread = exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.getReplies = exports.deleteThread = exports.createThread = exports.getMyThreads = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
 const db_1 = __importDefault(require("../db"));
 const notification_1 = require("./notification");
 const getThreads = (page, limit) => __awaiter(void 0, void 0, void 0, function* () {
@@ -135,9 +135,7 @@ const getThreadByUserId = (userId) => __awaiter(void 0, void 0, void 0, function
             userId: userId,
             threadId: null,
         },
-        orderBy: {
-            id: "desc",
-        },
+        orderBy: [{ isPinned: "desc" }, { id: "desc" }],
         include: {
             image: {
                 select: {
@@ -172,9 +170,7 @@ const getMyThreads = (userId) => __awaiter(void 0, void 0, void 0, function* () 
             userId: userId,
             threadId: null,
         },
-        orderBy: {
-            id: "desc",
-        },
+        orderBy: [{ isPinned: "desc" }, { id: "desc" }],
         include: {
             image: {
                 select: {
@@ -649,3 +645,36 @@ const repostThread = (userId, originalThreadId, quoteContent) => __awaiter(void 
     };
 });
 exports.repostThread = repostThread;
+const togglePinThread = (threadId, userId) => __awaiter(void 0, void 0, void 0, function* () {
+    const existedThread = yield db_1.default.thread.findFirst({
+        where: { id: threadId },
+    });
+    if (!existedThread) {
+        throw new Error("Thread not found");
+    }
+    if (existedThread.userId !== userId) {
+        throw new Error("You do not have permission to pin this thread");
+    }
+    if (existedThread.threadId !== null) {
+        throw new Error("Only top-level threads can be pinned");
+    }
+    if (existedThread.isPinned) {
+        const updated = yield db_1.default.thread.update({
+            where: { id: threadId },
+            data: { isPinned: false },
+        });
+        return { pinned: false, message: "Thread unpinned", data: updated };
+    }
+    const updated = yield db_1.default.$transaction((tx) => __awaiter(void 0, void 0, void 0, function* () {
+        yield tx.thread.updateMany({
+            where: { userId, isPinned: true },
+            data: { isPinned: false },
+        });
+        return yield tx.thread.update({
+            where: { id: threadId },
+            data: { isPinned: true },
+        });
+    }));
+    return { pinned: true, message: "Thread pinned to profile", data: updated };
+});
+exports.togglePinThread = togglePinThread;

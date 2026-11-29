@@ -138,9 +138,7 @@ export const getThreadByUserId = async (userId: number) => {
       userId: userId,
       threadId: null,
     },
-    orderBy: {
-      id: "desc",
-    },
+    orderBy: [{ isPinned: "desc" }, { id: "desc" }],
     include: {
       image: {
         select: {
@@ -175,9 +173,7 @@ export const getMyThreads = async (userId: number) => {
       userId: userId,
       threadId: null,
     },
-    orderBy: {
-      id: "desc",
-    },
+    orderBy: [{ isPinned: "desc" }, { id: "desc" }],
     include: {
       image: {
         select: {
@@ -712,4 +708,43 @@ export const repostThread = async (
     message: trimmedQuote ? "Quote thread posted" : "Thread reposted",
     data: created,
   };
+};
+
+export const togglePinThread = async (threadId: number, userId: number) => {
+  const existedThread = await db.thread.findFirst({
+    where: { id: threadId },
+  });
+
+  if (!existedThread) {
+    throw new Error("Thread not found");
+  }
+
+  if (existedThread.userId !== userId) {
+    throw new Error("You do not have permission to pin this thread");
+  }
+
+  if (existedThread.threadId !== null) {
+    throw new Error("Only top-level threads can be pinned");
+  }
+
+  if (existedThread.isPinned) {
+    const updated = await db.thread.update({
+      where: { id: threadId },
+      data: { isPinned: false },
+    });
+    return { pinned: false, message: "Thread unpinned", data: updated };
+  }
+
+  const updated = await db.$transaction(async (tx) => {
+    await tx.thread.updateMany({
+      where: { userId, isPinned: true },
+      data: { isPinned: false },
+    });
+    return await tx.thread.update({
+      where: { id: threadId },
+      data: { isPinned: true },
+    });
+  });
+
+  return { pinned: true, message: "Thread pinned to profile", data: updated };
 };

@@ -325,3 +325,34 @@ export const repostThread = async (req: Request, res: Response) => {
     });
   }
 };
+
+export const togglePinThread = async (req: Request, res: Response) => {
+  try {
+    const { threadId } = req.params;
+    const userId = Number(res.locals.user);
+
+    const result = await threadServices.togglePinThread(+threadId, userId);
+
+    res.json({
+      status: true,
+      message: result.message,
+      pinned: result.pinned,
+      data: result.data,
+    });
+  } catch (error) {
+    const err = error as unknown as Error;
+    console.log(err);
+    const statusCode =
+      err.message === "Thread not found"
+        ? 404
+        : err.message.includes("permission")
+        ? 403
+        : err.message.includes("Only top-level")
+        ? 400
+        : 500;
+    res.status(statusCode).json({
+      status: false,
+      message: err.message,
+    });
+  }
+};

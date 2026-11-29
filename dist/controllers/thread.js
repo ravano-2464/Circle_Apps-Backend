@@ -32,7 +32,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.repostThread = exports.updateThread = exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.deleteThread = exports.getReplies = exports.createThread = exports.getMyThread = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
+exports.togglePinThread = exports.repostThread = exports.updateThread = exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.deleteThread = exports.getReplies = exports.createThread = exports.getMyThread = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
 const threadServices = __importStar(require("../services/thread"));
 // const { formatDistanceToNow } = require('date-fns');
 const getThreads = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -323,3 +323,32 @@ const repostThread = (req, res) => __awaiter(void 0, void 0, void 0, function* (
     }
 });
 exports.repostThread = repostThread;
+const togglePinThread = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        const { threadId } = req.params;
+        const userId = Number(res.locals.user);
+        const result = yield threadServices.togglePinThread(+threadId, userId);
+        res.json({
+            status: true,
+            message: result.message,
+            pinned: result.pinned,
+            data: result.data,
+        });
+    }
+    catch (error) {
+        const err = error;
+        console.log(err);
+        const statusCode = err.message === "Thread not found"
+            ? 404
+            : err.message.includes("permission")
+                ? 403
+                : err.message.includes("Only top-level")
+                    ? 400
+                    : 500;
+        res.status(statusCode).json({
+            status: false,
+            message: err.message,
+        });
+    }
+});
+exports.togglePinThread = togglePinThread;
