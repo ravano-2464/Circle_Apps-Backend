@@ -749,6 +749,17 @@ const options: swaggerJsdoc.Options = {
         },
       },
 
+      "/api/v1/health": {
+        get: {
+          tags: ["System"],
+          summary: "Check PostgreSQL connection, uptime, and memory health",
+          responses: {
+            200: { description: "Service and PostgreSQL are healthy" },
+            503: { description: "PostgreSQL connection failed" },
+          },
+        },
+      },
+
       "/api/server-stats": {
         get: {
           tags: ["System"],

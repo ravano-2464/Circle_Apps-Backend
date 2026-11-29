@@ -3,6 +3,7 @@ import path from "path";
 import cors from "cors";
 import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
+import db from "./db";
 import router from "./routes";
 import { swaggerSpec } from "./docs/swagger";
 import { apiLimiter } from "./middlewares/rateLimiter";
@@ -35,6 +36,41 @@ export const createApp = () => {
 
   app.get("/favicon.png", (_req, res) => {
     res.sendFile(path.resolve(__dirname, "assets/circle.png"));
+  });
+
+  app.get("/api/v1/health", async (_req, res) => {
+    const start = Date.now();
+    const mem = process.memoryUsage();
+    const memory = {
+      rssMB: Number((mem.rss / 1024 / 1024).toFixed(2)),
+      heapUsedMB: Number((mem.heapUsed / 1024 / 1024).toFixed(2)),
+      heapTotalMB: Number((mem.heapTotal / 1024 / 1024).toFixed(2)),
+    };
+
+    try {
+      await db.$queryRaw`SELECT 1`;
+      res.status(200).json({
+        status: "ok",
+        timestamp: new Date().toISOString(),
+        uptimeSeconds: Number(process.uptime().toFixed(2)),
+        database: {
+          status: "up",
+          latencyMs: Date.now() - start,
+        },
+        memory,
+      });
+    } catch (error) {
+      res.status(503).json({
+        status: "error",
+        timestamp: new Date().toISOString(),
+        uptimeSeconds: Number(process.uptime().toFixed(2)),
+        database: {
+          status: "down",
+          latencyMs: Date.now() - start,
+        },
+        memory,
+      });
+    }
   });
 
   app.get("/api/server-stats", async (_req, res) => {
