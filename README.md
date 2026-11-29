@@ -1,7 +1,7 @@
 # ⚙️ CIRCLE APP — BACKEND API
 
-> **RESTful API Server for the Circle Social Media Platform**  
-> Engineered with **Node.js + Express + TypeScript**, backed by **PostgreSQL & Prisma ORM**, and integrated with **Cloudinary** & **Nodemailer**.
+> **RESTful API & Real-Time WebSocket Server for the Circle Social Media Platform**  
+> Engineered with **Node.js + Express + TypeScript**, backed by **PostgreSQL & Prisma ORM**, powered by **Socket.io**, **Cloudinary**, **Nodemailer**, **Helmet**, and **Express Rate Limit**.
 
 ---
 
@@ -12,6 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5.3-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-5.22.0-2D3748?style=for-the-badge&logo=prisma&logoColor=white)](https://www.prisma.io/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Socket.io](https://img.shields.io/badge/Socket.io-4.8.4-010101?style=for-the-badge&logo=socketdotio&logoColor=white)](https://socket.io/)
 [![Cloudinary](https://img.shields.io/badge/Cloudinary-2.2.0-3448C5?style=for-the-badge&logo=cloudinary&logoColor=white)](https://cloudinary.com/)
 
 </div>
@@ -20,27 +21,29 @@
 
 ## 🌟 Overview
 
-This is the backend service for **Circle App**, providing secure authentication, thread/reply management, multi-image media uploads, social graph (follow/unfollow), likes, user search, and profile customization.
+This is the backend service for **Circle App**, providing secure JWT authentication, thread/reply/edit management, pagination, hashtag & media search, bookmarks, real-time notifications & direct messaging via **Socket.io**, multi-image media uploads, social graph (follow/unfollow + `Follow Back` status), and a live **Server Telemetry Dashboard** on `GET /`.
 
 ---
 
 ## 🚀 Key Features
 
-- 🔐 **JWT Authentication & Security**
-  - Password hashing with `bcrypt`.
-  - Request payload validation with `Joi`.
-  - Bearer token verification middleware (`authentication.ts`).
-  - Password reset flow via `Nodemailer` (Gmail transport) with 15-minute expiring JWT tokens.
+- 🔐 **JWT Authentication & Security Hardening**
+  - Password hashing with `bcrypt`, payload validation with `Joi`, and unified `JWT_SECRET` verification middleware (`401 Unauthorized` on invalid/expired tokens).
+  - HTTP security headers with **Helmet** (`helmet 8.3.0`).
+  - Brute-force & email-spam protection with **Express Rate Limit** (`authLimiter`, `forgotPasswordLimiter`, and global `apiLimiter`).
+  - Password reset flow via `Nodemailer` (Gmail SMTP) with a branded dark-luxury HTML email template and inline Circle logo (`cid:circle-logo`).
+
+- ⚡ **Real-Time Engine (`Socket.io`)**
+  - Authenticated WebSocket rooms (`user:${userId}`) for instant **Direct Messages** (`receive_message`), **Notifications** (`new_notification`), and **Follow/Followers** updates (`follow_updated`).
+
+- 📊 **Live Server Telemetry Dashboard (`GET /`)**
+  - Real-time Server-Sent Events (SSE) monitor displaying **Success (`2xx/3xx`)**, **Warning (`4xx`)**, and **Error (`5xx`)** request counts, latency, RAM/DB health, HTML5 Canvas **Live Traffic Timeline**, and **Status Distribution** donut chart.
 
 - 🖼️ **Media Upload Pipeline (`Multer` + `Cloudinary`)**
-  - Supports multi-file uploads (`image` up to 4 files, `avatar` 1 file, `cover` 1 file) with a **4 MB** per-file limit.
-  - Automatically uploads assets to Cloudinary folders (`Threads` and `Profiles`) and attaches secure URLs to `req.body`.
+  - Supports multi-file uploads (`image` up to 4 files, `avatar` 1 file, `cover` 1 file) with a **4 MB** per-file limit and automatic local temp-file cleanup (`fs.unlinkSync`).
 
-- 🗄️ **Database & ORM**
-  - Managed with **Prisma Client** (`@prisma/client`) and PostgreSQL (`pg`).
-
-- ☁️ **Cloud Deployment Ready**
-  - Pre-configured for **Railway** (`railway.json` with Nixpacks) and **Vercel** (`vercel.json`).
+- 🗄️ **Database & ORM (`Prisma` + `PostgreSQL`)**
+  - Includes `prisma/schema.prisma` and `prisma/migrations/` for `User`, `Profile`, `Thread`, `ThreadImage`, `Like`, `Follow`, `Notification`, `Bookmark`, and `Message`.
 
 ---
 
@@ -51,10 +54,11 @@ This is the backend service for **Circle App**, providing secure authentication,
 | **Runtime** | Node.js |
 | **Language** | TypeScript `5.5.3` |
 | **Framework** | Express `4.19.2` |
+| **Real-Time** | Socket.io `4.8.4` + Server-Sent Events (SSE) |
 | **ORM & Database** | Prisma `5.22.0` + PostgreSQL (`pg 8.11.5`) |
-| **Auth & Security** | `jsonwebtoken 9.0.2`, `bcrypt 5.1.1`, `cors 2.8.5`, `joi 17.12.3` |
+| **Auth & Security** | `jsonwebtoken 9.0.2`, `bcrypt 5.1.1`, `helmet 8.3.0`, `express-rate-limit 8.7.5`, `cors 2.8.5`, `joi 17.12.3` |
 | **Uploads & Storage** | `multer 1.4.5-lts.1`, `cloudinary 2.2.0` |
-| **Email** | `nodemailer 6.9.16` |
+| **Email & Utilities** | `nodemailer 6.9.16`, `date-fns 3.6.0`, `dotenv 16.4.5` |
 
 ---
 
@@ -72,7 +76,7 @@ This is the backend service for **Circle App**, providing secure authentication,
    ```
 
 3. **Configure environment variables:**
-   Create a `.env` file in the root directory:
+   Copy `.env-example` to `.env` and fill in your values:
    ```env
    PORT=3000
    DATABASE_URL="postgresql://USER:PASSWORD@HOST:PORT/DATABASE"
@@ -85,7 +89,7 @@ This is the backend service for **Circle App**, providing secure authentication,
    CLOUDINARY_API_SECRET="your_api_secret"
 
    EMAIL_USER="your_email@gmail.com"
-   EMAIL_PASSWORD="your_app_password"
+   EMAIL_PASSWORD="your_gmail_app_password"
    FRONTEND_URL="http://localhost:5173"
    ```
 
@@ -123,18 +127,26 @@ This is the backend service for **Circle App**, providing secure authentication,
 
 ## 🔌 API Endpoints
 
+### Telemetry & Health
+| Endpoint | Method | Auth | Description |
+|---|---|---|---|
+| `/` | `GET` | No | Live Server Telemetry HTML Dashboard |
+| `/api/server-stats` | `GET` | No | JSON snapshot of server metrics & request logs |
+| `/api/server-stats/stream` | `GET` | No | SSE real-time telemetry stream |
+
 ### User & Auth
 | Endpoint | Method | Auth | Description |
 |---|---|---|---|
-| `/register` | `POST` | No | Register a new user |
-| `/login` | `POST` | No | Login and get JWT token |
+| `/register` | `POST` | No | Register a new user (rate-limited) |
+| `/login` | `POST` | No | Login and get JWT token (rate-limited) |
 | `/auth/check` | `GET` | Yes | Validate active JWT token |
 | `/users` | `GET` | Yes | Get all users |
-| `/search-user` | `GET` | No | Search users |
+| `/search-user` | `GET` | No | Search users by name or username |
 | `/user-detail/:userId` | `GET` | No | Get user detail by ID |
+| `/user-username/:username` | `GET` | No | Resolve `@username` to user ID |
 | `/user-suggest` | `GET` | Yes | Get suggested users |
-| `/forgot-password` | `POST` | No | Send password reset email |
-| `/reset-password` | `POST` | No | Reset password with token |
+| `/forgot-password` | `POST` | No | Send password reset email (rate-limited) |
+| `/reset-password` | `POST` | No | Reset password with token (rate-limited) |
 
 ### Profile
 | Endpoint | Method | Auth | Description |
@@ -145,28 +157,46 @@ This is the backend service for **Circle App**, providing secure authentication,
 | `/detail-profile/:userId` | `GET` | No | Get profile detail by user ID |
 | `/all-profile` | `GET` | No | Get all user profiles |
 
-### Threads & Replies
+### Threads, Search & Replies
 | Endpoint | Method | Auth | Description |
 |---|---|---|---|
 | `/thread` | `POST` | Yes | Create thread or reply (up to 4 `image` files) |
-| `/threads` | `GET` | No | Get all threads |
+| `/threads` | `GET` | No | Get paginated public threads (`?page=&limit=`) |
+| `/threads/following` | `GET` | Yes | Get paginated threads from followed users |
+| `/threads/trending` | `GET` | No | Get top trending `#hashtags` |
+| `/threads/hashtag/:tag` | `GET` | No | Get threads matching `#tag` |
+| `/search-threads` | `GET` | No | Search threads by text/hashtag (`?query=&media=true`) |
 | `/thread/:id` | `GET` | No | Get thread by ID |
 | `/my-thread` | `GET` | Yes | Get current user's threads |
 | `/thread-user/:userId` | `GET` | No | Get threads by user ID |
-| `/replies/:id` | `GET` | Yes | Get replies for a thread |
+| `/replies/:id` | `GET` | Yes | Get paginated replies for a thread |
+| `/thread/:threadId` | `PATCH` | Yes | Edit thread content (`isEdited: true`) |
 | `/thread/:threadId` | `DELETE` | Yes | Delete a thread |
 
-### Likes & Follows
+### Likes, Follows & Bookmarks
 | Endpoint | Method | Auth | Description |
 |---|---|---|---|
 | `/like` | `POST` | Yes | Toggle like on a thread |
 | `/likes/:threadId` | `GET` | Yes | Get likes for a thread |
 | `/like/:threadId` | `GET` | Yes | Get current user's like status |
-| `/follow` | `POST` | Yes | Toggle follow/unfollow |
+| `/follow` | `POST` | Yes | Toggle follow/unfollow (emits `follow_updated`) |
 | `/follower` | `GET` | Yes | Get followers list |
 | `/following` | `GET` | Yes | Get following list |
-| `/following-by-id` | `POST` | Yes | Get following status by user ID |
+| `/following-by-id` | `POST` | Yes | Get follow & `isFollowedBy` status |
 | `/user-not-follow` | `POST` | Yes | Get users not yet followed |
+| `/bookmark` | `POST` | Yes | Toggle bookmark on a thread |
+| `/bookmarks` | `GET` | Yes | Get saved bookmarked threads |
+| `/bookmark/:threadId` | `GET` | Yes | Get bookmark status for a thread |
+
+### Notifications & Direct Messages
+| Endpoint | Method | Auth | Description |
+|---|---|---|---|
+| `/notifications` | `GET` | Yes | Get user notifications & `unreadCount` |
+| `/notifications/:id/read` | `PATCH` | Yes | Mark a notification as read |
+| `/notifications/read-all` | `PATCH` | Yes | Mark all notifications as read |
+| `/messages/conversations` | `GET` | Yes | Get DM conversation summaries & `totalUnread` |
+| `/messages/:partnerId` | `GET` | Yes | Get 1-on-1 chat history with a user |
+| `/messages` | `POST` | Yes | Send DM and emit real-time `receive_message` |
 
 ---
 
