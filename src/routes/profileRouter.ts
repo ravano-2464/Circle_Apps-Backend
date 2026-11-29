@@ -1,7 +1,7 @@
 import { Router } from "express";
 // import { upload } from "../middlewares/upload";]
 import uploadMiddleware from "../middlewares/uploads";
-import cloudinary from "../libs/cloudinary";
+
 import authentication from "../middlewares/authentication";
 import {
   updateProfile,

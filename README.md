@@ -67,6 +67,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | **Uploads & Storage** | `multer 1.4.5-lts.1`, `cloudinary 2.2.0` |
 | **Email & Utilities** | `nodemailer 6.9.16`, `date-fns 3.6.0`, `dotenv 16.4.5` |
 | **API Docs** | `swagger-jsdoc`, `swagger-ui-express`, `@types/swagger-jsdoc`, `@types/swagger-ui-express` (`GET /api-docs` & `GET /api-docs.json`) |
+| **Lint & Format** | `eslint`, `@typescript-eslint/*`, `prettier`, `eslint-config-prettier` |
 | **Testing** | `vitest 5.1.2`, `vite`, `supertest`, `@types/supertest` |
 
 ---
@@ -133,6 +134,10 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `npm run postinstall` | `prisma generate` | Generate Prisma Client |
 | `npm test` | `vitest run` | Run automated API integration tests |
 | `npm run test:watch` | `vitest` | Run tests in watch mode |
+| `npm run lint` | `eslint . --ext .ts` | Check TypeScript code quality with ESLint |
+| `npm run lint:fix` | `eslint . --ext .ts --fix` | Auto-fix ESLint issues |
+| `npm run format` | `prettier --write "src/**/*.ts" "tests/**/*.ts"` | Format Backend source & test files with Prettier |
+| `npm run format:check` | `prettier --check "src/**/*.ts" "tests/**/*.ts"` | Verify Prettier formatting |
 
 ---
 

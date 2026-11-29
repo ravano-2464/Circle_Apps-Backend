@@ -67,8 +67,8 @@ export const login = async (
   return token;
 };
 
-export const check = async (reqbody: any) => {
-  const user = await db.user.findFirst({
+export const check = async (reqbody: { id: number }) => {
+  await db.user.findFirst({
     where: {
       id: reqbody.id
     }

@@ -152,7 +152,15 @@ describe("Thread API Integration Tests", () => {
         threadId: null,
         isPinned: false,
       });
-      mockDb.$transaction.mockImplementationOnce(async (cb: any) =>
+      mockDb.$transaction.mockImplementationOnce(
+        async (
+          cb: (tx: {
+            thread: {
+              updateMany: ReturnType<typeof vi.fn>;
+              update: ReturnType<typeof vi.fn>;
+            };
+          }) => Promise<unknown>
+        ) =>
         cb({
           thread: {
             updateMany: vi.fn().mockResolvedValue({ count: 0 }),
