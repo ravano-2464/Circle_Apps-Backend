@@ -94,7 +94,7 @@ export const searchUser = async (req: Request, res: Response) => {
 
     res.json({
       status: true,
-      message: "success",
+      message: userResult.length === 0 ? "User not found" : "success",
       data: userResult,
     });
   } catch (error) {

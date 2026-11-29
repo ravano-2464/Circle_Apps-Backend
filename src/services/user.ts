@@ -102,26 +102,35 @@ export const getUsers = async (userId: number) => {
 //   });
 // };
 
-export const searchUsers = async (query: string, userId: number) => {
+export const searchUsers = async (query: string, userId?: number) => {
+  const trimmed = (query || "").trim();
+  if (!trimmed) {
+    return [];
+  }
+
   return await db.user.findMany({
     where: {
       AND: [
-        {
-          id: {
-            not: userId, 
-          },
-        },
+        ...(userId
+          ? [
+              {
+                id: {
+                  not: userId,
+                },
+              },
+            ]
+          : []),
         {
           OR: [
             {
               username: {
-                contains: query,
+                contains: trimmed,
                 mode: "insensitive",
               },
             },
             {
               fullname: {
-                contains: query,
+                contains: trimmed,
                 mode: "insensitive",
               },
             },

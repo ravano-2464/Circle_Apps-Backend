@@ -510,3 +510,57 @@ export const getFollowingThreads = async (
     } satisfies IPaginationMeta,
   };
 };
+
+export const searchThreads = async (query: string, mediaOnly = false) => {
+  const trimmed = query.trim();
+
+  return await db.thread.findMany({
+    where: {
+      threadId: null,
+      ...(trimmed
+        ? {
+            content: {
+              contains: trimmed,
+              mode: "insensitive",
+            },
+          }
+        : {}),
+      ...(mediaOnly
+        ? {
+            image: {
+              some: {},
+            },
+          }
+        : {}),
+    },
+    orderBy: {
+      id: "desc",
+    },
+    take: 30,
+    include: {
+      image: {
+        select: {
+          image: true,
+        },
+      },
+      author: {
+        select: {
+          id: true,
+          username: true,
+          fullname: true,
+          profile: {
+            select: {
+              avatar: true,
+            },
+          },
+        },
+      },
+      _count: {
+        select: {
+          replies: true,
+          like: true,
+        },
+      },
+    },
+  });
+};

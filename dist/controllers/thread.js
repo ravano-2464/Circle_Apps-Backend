@@ -32,7 +32,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.deleteThread = exports.getReplies = exports.createThread = exports.getMyThread = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
+exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.deleteThread = exports.getReplies = exports.createThread = exports.getMyThread = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
 const threadServices = __importStar(require("../services/thread"));
 // const { formatDistanceToNow } = require('date-fns');
 const getThreads = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -244,3 +244,24 @@ const getFollowingThreads = (req, res) => __awaiter(void 0, void 0, void 0, func
     }
 });
 exports.getFollowingThreads = getFollowingThreads;
+const searchThreads = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        const query = String(req.query.query || "");
+        const mediaOnly = req.query.media === "true";
+        const threads = yield threadServices.searchThreads(query, mediaOnly);
+        res.json({
+            status: true,
+            message: "success",
+            data: threads,
+        });
+    }
+    catch (error) {
+        const err = error;
+        console.log(err);
+        res.status(500).json({
+            status: false,
+            message: err.message,
+        });
+    }
+});
+exports.searchThreads = searchThreads;

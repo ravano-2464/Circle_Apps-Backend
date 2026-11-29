@@ -121,7 +121,7 @@ const searchUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () 
         const userResult = yield userService.searchUsers(query, userId);
         res.json({
             status: true,
-            message: "success",
+            message: userResult.length === 0 ? "User not found" : "success",
             data: userResult,
         });
     }

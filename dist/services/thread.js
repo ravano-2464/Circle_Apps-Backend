@@ -12,7 +12,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.getReplies = exports.deleteThread = exports.createThread = exports.getMyThreads = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
+exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.getReplies = exports.deleteThread = exports.createThread = exports.getMyThreads = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
 const db_1 = __importDefault(require("../db"));
 const notification_1 = require("./notification");
 const getThreads = (page, limit) => __awaiter(void 0, void 0, void 0, function* () {
@@ -470,3 +470,52 @@ const getFollowingThreads = (userId, page, limit) => __awaiter(void 0, void 0, v
     };
 });
 exports.getFollowingThreads = getFollowingThreads;
+const searchThreads = (query_1, ...args_1) => __awaiter(void 0, [query_1, ...args_1], void 0, function* (query, mediaOnly = false) {
+    const trimmed = query.trim();
+    return yield db_1.default.thread.findMany({
+        where: Object.assign(Object.assign({ threadId: null }, (trimmed
+            ? {
+                content: {
+                    contains: trimmed,
+                    mode: "insensitive",
+                },
+            }
+            : {})), (mediaOnly
+            ? {
+                image: {
+                    some: {},
+                },
+            }
+            : {})),
+        orderBy: {
+            id: "desc",
+        },
+        take: 30,
+        include: {
+            image: {
+                select: {
+                    image: true,
+                },
+            },
+            author: {
+                select: {
+                    id: true,
+                    username: true,
+                    fullname: true,
+                    profile: {
+                        select: {
+                            avatar: true,
+                        },
+                    },
+                },
+            },
+            _count: {
+                select: {
+                    replies: true,
+                    like: true,
+                },
+            },
+        },
+    });
+});
+exports.searchThreads = searchThreads;

@@ -233,3 +233,25 @@ export const getFollowingThreads = async (req: Request, res: Response) => {
     });
   }
 };
+
+export const searchThreads = async (req: Request, res: Response) => {
+  try {
+    const query = String(req.query.query || "");
+    const mediaOnly = req.query.media === "true";
+
+    const threads = await threadServices.searchThreads(query, mediaOnly);
+
+    res.json({
+      status: true,
+      message: "success",
+      data: threads,
+    });
+  } catch (error) {
+    const err = error as unknown as Error;
+    console.log(err);
+    res.status(500).json({
+      status: false,
+      message: err.message,
+    });
+  }
+};
