@@ -36,6 +36,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = __importDefault(require("express"));
+const http_1 = __importDefault(require("http"));
 const dotenv = __importStar(require("dotenv"));
 const db_1 = __importDefault(require("./db"));
 const routes_1 = __importDefault(require("./routes"));
@@ -44,6 +45,7 @@ const cors_1 = __importDefault(require("cors"));
 const pg_1 = __importDefault(require("pg"));
 const serverMonitor_1 = require("./services/serverMonitor");
 const dashboard_1 = require("./views/dashboard");
+const socket_1 = require("./libs/socket");
 dotenv.config();
 const PORT = process.env.PORT || 3000;
 const app = (0, express_1.default)();
@@ -90,7 +92,9 @@ app.get("/api/server-stats/stream", (req, res) => __awaiter(void 0, void 0, void
     });
 }));
 app.use(routes_1.default);
-app.listen(PORT, () => __awaiter(void 0, void 0, void 0, function* () {
+const server = http_1.default.createServer(app);
+(0, socket_1.initSocket)(server);
+server.listen(PORT, () => __awaiter(void 0, void 0, void 0, function* () {
     yield db_1.default.$connect();
     console.log(`Server is running on port: ${PORT}`);
 }));

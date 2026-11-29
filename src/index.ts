@@ -1,4 +1,5 @@
 import express from "express";
+import http from "http";
 import * as dotenv from "dotenv";
 import db from "./db";
 import router from "./routes";
@@ -11,6 +12,7 @@ import {
   requestMonitorMiddleware,
 } from "./services/serverMonitor";
 import { renderServerDashboardHtml } from "./views/dashboard";
+import { initSocket } from "./libs/socket";
 
 dotenv.config();
 const PORT = process.env.PORT || 3000;
@@ -70,7 +72,10 @@ app.get("/api/server-stats/stream", async (req, res) => {
 
 app.use(router);
 
-app.listen(PORT, async () => {
+const server = http.createServer(app);
+initSocket(server);
+
+server.listen(PORT, async () => {
   await db.$connect();
   console.log(`Server is running on port: ${PORT}`);
 });

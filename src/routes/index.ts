@@ -7,6 +7,7 @@ import likeRouter from "./likeRouter";
 import followRouter from "./followRouter";
 import notificationRouter from "./notificationRouter";
 import bookmarkRouter from "./bookmarkRouter";
+import messageRouter from "./messageRouter";
 
 const router = Router();
 
@@ -18,5 +19,6 @@ router.use("/", likeRouter);
 router.use("/", followRouter);
 router.use("/", notificationRouter);
 router.use("/", bookmarkRouter);
+router.use("/", messageRouter);
 
 export default router;

@@ -1,0 +1,77 @@
+import { Request, Response } from "express";
+import * as messageService from "../services/message";
+import { getIO } from "../libs/socket";
+
+export const getConversations = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const data = await messageService.getConversationsList(userId);
+
+    res.json({
+      status: true,
+      message: "success",
+      data: data.conversations,
+      totalUnread: data.totalUnread,
+    });
+  } catch (error) {
+    const err = error as Error;
+    console.log(err);
+    res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+export const getMessagesWithUser = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const partnerId = Number(req.params.partnerId);
+
+    const data = await messageService.getConversation(userId, partnerId);
+
+    res.json({
+      status: true,
+      message: "success",
+      partner: data.partner,
+      data: data.messages,
+    });
+  } catch (error) {
+    const err = error as Error;
+    console.log(err);
+    res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+export const sendMessage = async (req: Request, res: Response) => {
+  try {
+    const senderId = Number(res.locals.user);
+    const receiverId = Number(req.body.receiverId);
+    const { content } = req.body;
+
+    const message = await messageService.sendMessage(
+      senderId,
+      receiverId,
+      content
+    );
+
+    const io = getIO();
+    if (io) {
+      io.to(`user:${receiverId}`).emit("receive_message", message);
+      io.to(`user:${senderId}`).emit("receive_message", message);
+    }
+
+    res.json({
+      status: true,
+      message: "Message sent",
+      data: message,
+    });
+  } catch (error) {
+    const err = error as Error;
+    console.log(err);
+    const statusCode =
+      err.message === "Recipient not found"
+        ? 404
+        : err.message.includes("required") || err.message.includes("yourself")
+        ? 400
+        : 500;
+    res.status(statusCode).json({ status: false, message: err.message });
+  }
+};
