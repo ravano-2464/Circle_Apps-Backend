@@ -38,11 +38,21 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getFollowingById = exports.getUserNotFollow = exports.getFollowings = exports.getFollowers = exports.follow = void 0;
 const db_1 = __importDefault(require("../db"));
 const followServices = __importStar(require("../services/follow"));
+const socket_1 = require("../libs/socket");
 const follow = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         const { followingId } = req.body;
         const followerId = res.locals.user;
         const follow = yield followServices.follow(followerId, followingId);
+        const io = (0, socket_1.getIO)();
+        if (io) {
+            const payload = {
+                followerId: +followerId,
+                followingId: +followingId,
+            };
+            io.to(`user:${followingId}`).emit("follow_updated", payload);
+            io.to(`user:${followerId}`).emit("follow_updated", payload);
+        }
         res.json({
             success: true,
             message: follow,
@@ -178,30 +188,40 @@ const getFollowingById = (req, res) => __awaiter(void 0, void 0, void 0, functio
     try {
         const { followingId } = req.body;
         const userId = res.locals.user;
-        const followingById = yield db_1.default.follow.findFirst({
-            where: {
-                followerId: +userId,
-                followingId: +followingId,
-            },
-            include: {
-                following: {
-                    select: {
-                        id: true,
-                        fullname: true,
-                        username: true,
-                        profile: {
-                            select: {
-                                avatar: true,
+        const [followingById, followedByTarget] = yield Promise.all([
+            db_1.default.follow.findFirst({
+                where: {
+                    followerId: +userId,
+                    followingId: +followingId,
+                },
+                include: {
+                    following: {
+                        select: {
+                            id: true,
+                            fullname: true,
+                            username: true,
+                            profile: {
+                                select: {
+                                    avatar: true,
+                                },
                             },
                         },
                     },
                 },
-            },
-        });
+            }),
+            db_1.default.follow.findFirst({
+                where: {
+                    followerId: +followingId,
+                    followingId: +userId,
+                },
+                select: { id: true },
+            }),
+        ]);
         res.json({
             success: true,
             message: "success",
             data: followingById,
+            isFollowedBy: Boolean(followedByTarget),
         });
     }
     catch (error) {

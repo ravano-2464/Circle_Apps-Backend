@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import prisma from "../db";
 import * as followServices from "../services/follow";
+import { getIO } from "../libs/socket";
 
 export const follow = async (req: Request, res: Response) => {
   try {
@@ -8,6 +9,16 @@ export const follow = async (req: Request, res: Response) => {
     const followerId = res.locals.user;
 
     const follow = await followServices.follow(followerId, followingId);
+
+    const io = getIO();
+    if (io) {
+      const payload = {
+        followerId: +followerId,
+        followingId: +followingId,
+      };
+      io.to(`user:${followingId}`).emit("follow_updated", payload);
+      io.to(`user:${followerId}`).emit("follow_updated", payload);
+    }
 
     res.json({
       success: true,
@@ -151,31 +162,41 @@ export const getFollowingById = async (req: Request, res: Response) => {
     const { followingId } = req.body;
     const userId = res.locals.user;
 
-    const followingById = await prisma.follow.findFirst({
-      where: {
-        followerId: +userId,
-        followingId: +followingId,
-      },
-      include: {
-        following: {
-          select: {
-            id: true,
-            fullname: true,
-            username: true,
-            profile: {
-              select: {
-                avatar: true,
+    const [followingById, followedByTarget] = await Promise.all([
+      prisma.follow.findFirst({
+        where: {
+          followerId: +userId,
+          followingId: +followingId,
+        },
+        include: {
+          following: {
+            select: {
+              id: true,
+              fullname: true,
+              username: true,
+              profile: {
+                select: {
+                  avatar: true,
+                },
               },
             },
           },
         },
-      },
-    });
+      }),
+      prisma.follow.findFirst({
+        where: {
+          followerId: +followingId,
+          followingId: +userId,
+        },
+        select: { id: true },
+      }),
+    ]);
 
     res.json({
       success: true,
       message: "success",
       data: followingById,
+      isFollowedBy: Boolean(followedByTarget),
     });
   } catch (error) {
     const err = error as unknown as Error;
