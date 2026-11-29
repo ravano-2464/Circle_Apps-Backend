@@ -3,43 +3,60 @@ import * as userService from "../services/user"
 
 export const register = async (req: Request, res: Response) => {
   try {
-    const {body} = req    
-    await userService.register(body)
-    res.json({
+    const { body } = req;
+    await userService.register(body);
+    res.status(201).json({
       status: true,
-      message: "success"
-    })
+      message: "success",
+    });
   } catch (error) {
-    const err = error as unknown as Error
-    console.log(err)
+    const err = error as unknown as Error;
+    console.log(err);
 
-    res.status(500).json({
+    const statusCode =
+      err.message === "Username or Email has already exist"
+        ? 409
+        : err.message
+        ? 400
+        : 500;
+
+    res.status(statusCode).json({
       status: false,
-      message: err.message
-    })
+      message: err.message,
+    });
   }
-}
+};
 
-export const login = async (req : Request, res : Response) => {
+export const login = async (req: Request, res: Response) => {
   try {
-    const {username, password} = req.body
-    const token = await userService.login(username, password)
+    const { username, password } = req.body;
+    if (!username || !password) {
+      return res.status(400).json({
+        status: false,
+        message: "Username and password are required",
+      });
+    }
+
+    const token = await userService.login(username, password);
 
     res.json({
       status: true,
       message: "success",
-      data: token
-    })
+      data: token,
+    });
   } catch (error) {
-    const err = error as unknown as Error
-    console.log(err)
+    const err = error as unknown as Error;
+    console.log(err);
 
-    res.status(500).json({
+    const statusCode =
+      err.message === "User or password is not valid" ? 401 : 500;
+
+    res.status(statusCode).json({
       status: false,
-      message: err.message
-    })
+      message: err.message,
+    });
   }
-}
+};
 
 export const check = async (req: Request, res: Response) => {
   try {
