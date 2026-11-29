@@ -42,6 +42,8 @@ const db_1 = __importDefault(require("./db"));
 const routes_1 = __importDefault(require("./routes"));
 const path_1 = __importDefault(require("path"));
 const cors_1 = __importDefault(require("cors"));
+const helmet_1 = __importDefault(require("helmet"));
+const rateLimiter_1 = require("./middlewares/rateLimiter");
 const pg_1 = __importDefault(require("pg"));
 const serverMonitor_1 = require("./services/serverMonitor");
 const dashboard_1 = require("./views/dashboard");
@@ -51,7 +53,9 @@ const PORT = process.env.PORT || 3000;
 const app = (0, express_1.default)();
 app.use(express_1.default.json());
 app.use(express_1.default.urlencoded({ extended: true }));
+app.use((0, helmet_1.default)({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
 app.use((0, cors_1.default)());
+app.use(rateLimiter_1.apiLimiter);
 app.use(serverMonitor_1.requestMonitorMiddleware);
 app.use("/uploads", express_1.default.static(path_1.default.join(__dirname, "src/uploads")));
 app.get("/", (_req, res) => {

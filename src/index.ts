@@ -5,6 +5,8 @@ import db from "./db";
 import router from "./routes";
 import path from "path";
 import cors from "cors";
+import helmet from "helmet";
+import { apiLimiter } from "./middlewares/rateLimiter";
 import pg from "pg";
 import {
   getServerSnapshot,
@@ -20,7 +22,9 @@ const PORT = process.env.PORT || 3000;
 const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
 app.use(cors());
+app.use(apiLimiter);
 app.use(requestMonitorMiddleware);
 app.use("/uploads", express.static(path.join(__dirname, "src/uploads")));
 
