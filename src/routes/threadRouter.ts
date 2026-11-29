@@ -11,12 +11,14 @@ import {
   getMyThread,
   getTrendingHashtags,
   getThreadsByHashtag,
+  getFollowingThreads,
 } from "../controllers/thread";
 
 const threadRouter = Router();
 
 threadRouter.post("/thread", authentication, uploadMiddleware(), createThread);
 threadRouter.get("/threads", getThreads);
+threadRouter.get("/threads/following", authentication, getFollowingThreads);
 threadRouter.get("/threads/trending", getTrendingHashtags);
 threadRouter.get("/threads/hashtag/:tag", getThreadsByHashtag);
 threadRouter.get("/thread/:id", getThread);

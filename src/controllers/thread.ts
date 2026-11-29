@@ -205,3 +205,31 @@ export const getThreadsByHashtag = async (req: Request, res: Response) => {
     });
   }
 };
+
+export const getFollowingThreads = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const page = req.query.page ? Number(req.query.page) : undefined;
+    const limit = req.query.limit ? Number(req.query.limit) : undefined;
+
+    const { threads, pagination } = await threadServices.getFollowingThreads(
+      userId,
+      page,
+      limit
+    );
+
+    res.json({
+      status: true,
+      message: "success",
+      data: threads,
+      pagination,
+    });
+  } catch (error) {
+    const err = error as unknown as Error;
+    console.log(err);
+    res.status(500).json({
+      status: false,
+      message: err.message,
+    });
+  }
+};
