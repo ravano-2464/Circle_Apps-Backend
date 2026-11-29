@@ -1,5 +1,6 @@
 import { NotificationType } from "@prisma/client";
 import db from "../db";
+import { getIO } from "../libs/socket";
 
 interface ICreateNotificationPayload {
   type: NotificationType;
@@ -18,14 +19,41 @@ export const createNotification = async ({
     return null;
   }
 
-  return await db.notification.create({
+  const notification = await db.notification.create({
     data: {
       type,
       recipientId,
       actorId,
       threadId,
     },
+    include: {
+      actor: {
+        select: {
+          id: true,
+          username: true,
+          fullname: true,
+          profile: {
+            select: {
+              avatar: true,
+            },
+          },
+        },
+      },
+      thread: {
+        select: {
+          id: true,
+          content: true,
+        },
+      },
+    },
   });
+
+  const io = getIO();
+  if (io) {
+    io.to(`user:${recipientId}`).emit("new_notification", notification);
+  }
+
+  return notification;
 };
 
 export const getNotifications = async (userId: number) => {

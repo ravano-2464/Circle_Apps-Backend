@@ -14,18 +14,44 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.markAllAsRead = exports.markAsRead = exports.getNotifications = exports.createNotification = void 0;
 const db_1 = __importDefault(require("../db"));
+const socket_1 = require("../libs/socket");
 const createNotification = (_a) => __awaiter(void 0, [_a], void 0, function* ({ type, recipientId, actorId, threadId = null, }) {
     if (recipientId === actorId) {
         return null;
     }
-    return yield db_1.default.notification.create({
+    const notification = yield db_1.default.notification.create({
         data: {
             type,
             recipientId,
             actorId,
             threadId,
         },
+        include: {
+            actor: {
+                select: {
+                    id: true,
+                    username: true,
+                    fullname: true,
+                    profile: {
+                        select: {
+                            avatar: true,
+                        },
+                    },
+                },
+            },
+            thread: {
+                select: {
+                    id: true,
+                    content: true,
+                },
+            },
+        },
     });
+    const io = (0, socket_1.getIO)();
+    if (io) {
+        io.to(`user:${recipientId}`).emit("new_notification", notification);
+    }
+    return notification;
 });
 exports.createNotification = createNotification;
 const getNotifications = (userId) => __awaiter(void 0, void 0, void 0, function* () {
