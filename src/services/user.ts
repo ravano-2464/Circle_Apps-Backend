@@ -61,7 +61,7 @@ export const login = async (
   }
 
   const token = jwt.sign({ id: user.id }, getJwtSecret(), {
-    expiresIn: "3h",
+    expiresIn: "1d",
   });
 
   return token;

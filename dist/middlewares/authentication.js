@@ -23,8 +23,8 @@ const authentication = (req, res, next) => {
     }
     catch (error) {
         const err = error;
-        console.log(err);
         if (err.message === "JWT_SECRET is not configured") {
+            console.error(err);
             return res.status(500).json({
                 status: false,
                 message: err.message,

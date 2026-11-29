@@ -81,7 +81,7 @@ const login = (username, password) => __awaiter(void 0, void 0, void 0, function
         throw new Error("User or password is not valid");
     }
     const token = jsonwebtoken_1.default.sign({ id: user.id }, (0, jwtUtils_1.getJwtSecret)(), {
-        expiresIn: "3h",
+        expiresIn: "1d",
     });
     return token;
 });
