@@ -151,3 +151,30 @@ export const getUserSuggest = async (req: Request, res: Response) => {
     })
   }
   }
+
+export const getUserByUsername = async (req: Request, res: Response) => {
+  try {
+    const { username } = req.params;
+    const user = await userService.getUserByUsername(username);
+
+    if (!user) {
+      return res.status(404).json({
+        status: false,
+        message: "User not found",
+      });
+    }
+
+    res.json({
+      status: true,
+      message: "success",
+      data: user,
+    });
+  } catch (error) {
+    const err = error as unknown as Error;
+    console.log(err);
+    res.status(500).json({
+      status: false,
+      message: err.message,
+    });
+  }
+};

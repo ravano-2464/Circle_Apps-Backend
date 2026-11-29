@@ -324,3 +324,88 @@ export const getReplies = async (
     } satisfies IPaginationMeta,
   };
 };
+
+export const getTrendingHashtags = async (limit = 5) => {
+  const threads = await db.thread.findMany({
+    where: {
+      threadId: null,
+      content: {
+        not: null,
+      },
+    },
+    orderBy: {
+      id: "desc",
+    },
+    take: 200,
+    select: {
+      content: true,
+    },
+  });
+
+  const counts = new Map<string, { tag: string; count: number }>();
+  const hashtagRegex = /#([a-zA-Z0-9_]+)/g;
+
+  for (const t of threads) {
+    if (!t.content) continue;
+    const matches = t.content.matchAll(hashtagRegex);
+    const seenInThread = new Set<string>();
+    for (const match of matches) {
+      const raw = match[1];
+      const key = raw.toLowerCase();
+      if (seenInThread.has(key)) continue;
+      seenInThread.add(key);
+
+      const existing = counts.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        counts.set(key, { tag: "#" + raw, count: 1 });
+      }
+    }
+  }
+
+  return Array.from(counts.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit);
+};
+
+export const getThreadsByHashtag = async (tag: string) => {
+  const cleanTag = tag.replace(/^#/, "");
+  return await db.thread.findMany({
+    where: {
+      threadId: null,
+      content: {
+        contains: "#" + cleanTag,
+        mode: "insensitive",
+      },
+    },
+    orderBy: {
+      id: "desc",
+    },
+    include: {
+      image: {
+        select: {
+          image: true,
+        },
+      },
+      author: {
+        select: {
+          id: true,
+          username: true,
+          fullname: true,
+          profile: {
+            select: {
+              avatar: true,
+            },
+          },
+        },
+      },
+      _count: {
+        select: {
+          replies: true,
+          like: true,
+        },
+      },
+    },
+  });
+};

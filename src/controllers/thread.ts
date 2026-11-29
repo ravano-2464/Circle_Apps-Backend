@@ -165,3 +165,43 @@ export const deleteThread = async (req: Request, res: Response) => {
     });
   }
 };
+
+export const getTrendingHashtags = async (req: Request, res: Response) => {
+  try {
+    const limit = req.query.limit ? Number(req.query.limit) : 5;
+    const trending = await threadServices.getTrendingHashtags(limit);
+
+    res.json({
+      status: true,
+      message: "success",
+      data: trending,
+    });
+  } catch (error) {
+    const err = error as unknown as Error;
+    console.log(err);
+    res.status(500).json({
+      status: false,
+      message: err.message,
+    });
+  }
+};
+
+export const getThreadsByHashtag = async (req: Request, res: Response) => {
+  try {
+    const { tag } = req.params;
+    const threads = await threadServices.getThreadsByHashtag(tag);
+
+    res.json({
+      status: true,
+      message: "success",
+      data: threads,
+    });
+  } catch (error) {
+    const err = error as unknown as Error;
+    console.log(err);
+    res.status(500).json({
+      status: false,
+      message: err.message,
+    });
+  }
+};

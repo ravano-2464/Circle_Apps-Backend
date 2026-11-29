@@ -32,7 +32,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getUserSuggest = exports.getUserDetail = exports.searchUser = exports.getUsers = exports.check = exports.login = exports.register = void 0;
+exports.getUserByUsername = exports.getUserSuggest = exports.getUserDetail = exports.searchUser = exports.getUsers = exports.check = exports.login = exports.register = void 0;
 const userService = __importStar(require("../services/user"));
 const register = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
@@ -175,3 +175,29 @@ const getUserSuggest = (req, res) => __awaiter(void 0, void 0, void 0, function*
     }
 });
 exports.getUserSuggest = getUserSuggest;
+const getUserByUsername = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        const { username } = req.params;
+        const user = yield userService.getUserByUsername(username);
+        if (!user) {
+            return res.status(404).json({
+                status: false,
+                message: "User not found",
+            });
+        }
+        res.json({
+            status: true,
+            message: "success",
+            data: user,
+        });
+    }
+    catch (error) {
+        const err = error;
+        console.log(err);
+        res.status(500).json({
+            status: false,
+            message: err.message,
+        });
+    }
+});
+exports.getUserByUsername = getUserByUsername;

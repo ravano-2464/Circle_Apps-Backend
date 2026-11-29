@@ -9,12 +9,16 @@ import {
   getThreads,
   deleteThread,
   getMyThread,
+  getTrendingHashtags,
+  getThreadsByHashtag,
 } from "../controllers/thread";
 
 const threadRouter = Router();
 
 threadRouter.post("/thread", authentication, uploadMiddleware(), createThread);
 threadRouter.get("/threads", getThreads);
+threadRouter.get("/threads/trending", getTrendingHashtags);
+threadRouter.get("/threads/hashtag/:tag", getThreadsByHashtag);
 threadRouter.get("/thread/:id", getThread);
 threadRouter.get("/my-thread", authentication, getMyThread);
 threadRouter.get("/thread-user/:userId", getThreadByUserId);

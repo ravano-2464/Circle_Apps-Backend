@@ -10,6 +10,8 @@ const thread_1 = require("../controllers/thread");
 const threadRouter = (0, express_1.Router)();
 threadRouter.post("/thread", authentication_1.default, (0, uploads_1.default)(), thread_1.createThread);
 threadRouter.get("/threads", thread_1.getThreads);
+threadRouter.get("/threads/trending", thread_1.getTrendingHashtags);
+threadRouter.get("/threads/hashtag/:tag", thread_1.getThreadsByHashtag);
 threadRouter.get("/thread/:id", thread_1.getThread);
 threadRouter.get("/my-thread", authentication_1.default, thread_1.getMyThread);
 threadRouter.get("/thread-user/:userId", thread_1.getThreadByUserId);

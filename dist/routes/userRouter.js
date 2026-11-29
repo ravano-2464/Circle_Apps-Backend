@@ -13,5 +13,6 @@ userRouter.get("/auth/check", authentication_1.default, user_1.check);
 userRouter.get("/users", authentication_1.default, user_1.getUsers);
 userRouter.get("/search-user", user_1.searchUser);
 userRouter.get("/user-detail/:userId", user_1.getUserDetail);
+userRouter.get("/user-username/:username", user_1.getUserByUsername);
 userRouter.get("/user-suggest", authentication_1.default, user_1.getUserSuggest);
 exports.default = userRouter;

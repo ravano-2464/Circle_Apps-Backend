@@ -32,7 +32,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteThread = exports.getReplies = exports.createThread = exports.getMyThread = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
+exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.deleteThread = exports.getReplies = exports.createThread = exports.getMyThread = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
 const threadServices = __importStar(require("../services/thread"));
 // const { formatDistanceToNow } = require('date-fns');
 const getThreads = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -181,3 +181,43 @@ const deleteThread = (req, res) => __awaiter(void 0, void 0, void 0, function* (
     }
 });
 exports.deleteThread = deleteThread;
+const getTrendingHashtags = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        const limit = req.query.limit ? Number(req.query.limit) : 5;
+        const trending = yield threadServices.getTrendingHashtags(limit);
+        res.json({
+            status: true,
+            message: "success",
+            data: trending,
+        });
+    }
+    catch (error) {
+        const err = error;
+        console.log(err);
+        res.status(500).json({
+            status: false,
+            message: err.message,
+        });
+    }
+});
+exports.getTrendingHashtags = getTrendingHashtags;
+const getThreadsByHashtag = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        const { tag } = req.params;
+        const threads = yield threadServices.getThreadsByHashtag(tag);
+        res.json({
+            status: true,
+            message: "success",
+            data: threads,
+        });
+    }
+    catch (error) {
+        const err = error;
+        console.log(err);
+        res.status(500).json({
+            status: false,
+            message: err.message,
+        });
+    }
+});
+exports.getThreadsByHashtag = getThreadsByHashtag;

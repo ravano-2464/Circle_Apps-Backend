@@ -184,3 +184,19 @@ export const getUserSuggest = async (userId: number) => {
     },
   });
 };
+
+export const getUserByUsername = async (username: string) => {
+  return await db.user.findFirst({
+    where: {
+      username: {
+        equals: username,
+        mode: "insensitive",
+      },
+    },
+    select: {
+      id: true,
+      username: true,
+      fullname: true,
+    },
+  });
+};

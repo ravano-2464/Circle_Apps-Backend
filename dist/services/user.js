@@ -35,7 +35,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getUserSuggest = exports.getUserDetail = exports.searchUsers = exports.getUsers = exports.check = exports.login = exports.register = void 0;
+exports.getUserByUsername = exports.getUserSuggest = exports.getUserDetail = exports.searchUsers = exports.getUsers = exports.check = exports.login = exports.register = void 0;
 const db_1 = __importDefault(require("../db"));
 const bcrypt = __importStar(require("bcrypt"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
@@ -203,3 +203,19 @@ const getUserSuggest = (userId) => __awaiter(void 0, void 0, void 0, function* (
     });
 });
 exports.getUserSuggest = getUserSuggest;
+const getUserByUsername = (username) => __awaiter(void 0, void 0, void 0, function* () {
+    return yield db_1.default.user.findFirst({
+        where: {
+            username: {
+                equals: username,
+                mode: "insensitive",
+            },
+        },
+        select: {
+            id: true,
+            username: true,
+            fullname: true,
+        },
+    });
+});
+exports.getUserByUsername = getUserByUsername;
