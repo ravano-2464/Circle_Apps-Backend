@@ -11,6 +11,7 @@ enum NotificationType {
   LIKE
   REPLY
   FOLLOW
+  REPOST
 }
 
 model User {
@@ -52,6 +53,9 @@ model Thread {
   like          Like[]
   notifications Notification[]
   bookmarks     Bookmark[]
+  repostOfId    Int?
+  repostOf      Thread?        @relation("ThreadReposts", fields: [repostOfId], references: [id], onDelete: Cascade)
+  reposts       Thread[]       @relation("ThreadReposts")
   isEdited      Boolean        @default(false)
   create        DateTime       @default(now())
 }

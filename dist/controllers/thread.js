@@ -32,7 +32,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.updateThread = exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.deleteThread = exports.getReplies = exports.createThread = exports.getMyThread = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
+exports.repostThread = exports.updateThread = exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.deleteThread = exports.getReplies = exports.createThread = exports.getMyThread = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
 const threadServices = __importStar(require("../services/thread"));
 // const { formatDistanceToNow } = require('date-fns');
 const getThreads = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -294,3 +294,32 @@ const updateThread = (req, res) => __awaiter(void 0, void 0, void 0, function* (
     }
 });
 exports.updateThread = updateThread;
+const repostThread = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        const userId = Number(res.locals.user);
+        const { threadId, content } = req.body;
+        if (!threadId) {
+            return res.status(400).json({
+                status: false,
+                message: "threadId is required",
+            });
+        }
+        const result = yield threadServices.repostThread(userId, Number(threadId), content);
+        res.json({
+            status: true,
+            message: result.message,
+            reposted: result.reposted,
+            data: result.data,
+        });
+    }
+    catch (error) {
+        const err = error;
+        console.log(err);
+        const statusCode = err.message === "Thread not found" ? 404 : 500;
+        res.status(statusCode).json({
+            status: false,
+            message: err.message,
+        });
+    }
+});
+exports.repostThread = repostThread;

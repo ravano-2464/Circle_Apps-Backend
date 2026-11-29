@@ -51,6 +51,27 @@ export const getThreads = async (page?: number, limit?: number) => {
           select: {
             replies: true,
             like: true,
+            reposts: true,
+          },
+        },
+        repostOf: {
+          include: {
+            image: { select: { image: true } },
+            author: {
+              select: {
+                id: true,
+                username: true,
+                fullname: true,
+                profile: { select: { avatar: true } },
+              },
+            },
+            _count: {
+              select: {
+                replies: true,
+                like: true,
+                reposts: true,
+              },
+            },
           },
         },
       },
@@ -299,6 +320,27 @@ export const getReplies = async (
           select: {
             replies: true,
             like: true,
+            reposts: true,
+          },
+        },
+        repostOf: {
+          include: {
+            image: { select: { image: true } },
+            author: {
+              select: {
+                id: true,
+                username: true,
+                fullname: true,
+                profile: { select: { avatar: true } },
+              },
+            },
+            _count: {
+              select: {
+                replies: true,
+                like: true,
+                reposts: true,
+              },
+            },
           },
         },
       },
@@ -482,6 +524,27 @@ export const getFollowingThreads = async (
           select: {
             replies: true,
             like: true,
+            reposts: true,
+          },
+        },
+        repostOf: {
+          include: {
+            image: { select: { image: true } },
+            author: {
+              select: {
+                id: true,
+                username: true,
+                fullname: true,
+                profile: { select: { avatar: true } },
+              },
+            },
+            _count: {
+              select: {
+                replies: true,
+                like: true,
+                reposts: true,
+              },
+            },
           },
         },
       },
@@ -594,4 +657,59 @@ export const updateThread = async (
       isEdited: true,
     },
   });
+};
+
+export const repostThread = async (
+  userId: number,
+  originalThreadId: number,
+  quoteContent?: string
+) => {
+  const originalThread = await db.thread.findFirst({
+    where: { id: originalThreadId },
+  });
+
+  if (!originalThread) {
+    throw new Error("Thread not found");
+  }
+
+  const trimmedQuote = (quoteContent || "").trim();
+
+  if (!trimmedQuote) {
+    const existingRepost = await db.thread.findFirst({
+      where: {
+        userId,
+        repostOfId: originalThreadId,
+        content: null,
+        threadId: null,
+      },
+    });
+
+    if (existingRepost) {
+      await db.thread.delete({
+        where: { id: existingRepost.id },
+      });
+      return { reposted: false, message: "Repost removed", data: null };
+    }
+  }
+
+  const created = await db.thread.create({
+    data: {
+      userId,
+      repostOfId: originalThreadId,
+      content: trimmedQuote || null,
+    },
+  });
+
+  await createNotification({
+    type: "REPOST",
+    recipientId: originalThread.userId,
+    actorId: userId,
+    threadId: originalThread.id,
+  });
+
+  return {
+    reposted: true,
+    message: trimmedQuote ? "Quote thread posted" : "Thread reposted",
+    data: created,
+  };
 };

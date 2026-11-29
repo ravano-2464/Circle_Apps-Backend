@@ -14,11 +14,13 @@ import {
   getFollowingThreads,
   searchThreads,
   updateThread,
+  repostThread,
 } from "../controllers/thread";
 
 const threadRouter = Router();
 
 threadRouter.post("/thread", authentication, uploadMiddleware(), createThread);
+threadRouter.post("/thread/repost", authentication, repostThread);
 threadRouter.get("/threads", getThreads);
 threadRouter.get("/threads/following", authentication, getFollowingThreads);
 threadRouter.get("/search-threads", searchThreads);

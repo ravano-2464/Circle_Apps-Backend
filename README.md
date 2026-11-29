@@ -161,6 +161,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | Endpoint | Method | Auth | Description |
 |---|---|---|---|
 | `/thread` | `POST` | Yes | Create thread or reply (up to 4 `image` files) |
+| `/thread/repost` | `POST` | Yes | Repost or Quote Thread (with optional comment & `REPOST` notification) |
 | `/threads` | `GET` | No | Get paginated public threads (`?page=&limit=`) |
 | `/threads/following` | `GET` | Yes | Get paginated threads from followed users |
 | `/threads/trending` | `GET` | No | Get top trending `#hashtags` |

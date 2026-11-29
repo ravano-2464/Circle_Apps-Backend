@@ -290,3 +290,38 @@ export const updateThread = async (req: Request, res: Response) => {
     });
   }
 };
+
+export const repostThread = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const { threadId, content } = req.body;
+
+    if (!threadId) {
+      return res.status(400).json({
+        status: false,
+        message: "threadId is required",
+      });
+    }
+
+    const result = await threadServices.repostThread(
+      userId,
+      Number(threadId),
+      content
+    );
+
+    res.json({
+      status: true,
+      message: result.message,
+      reposted: result.reposted,
+      data: result.data,
+    });
+  } catch (error) {
+    const err = error as unknown as Error;
+    console.log(err);
+    const statusCode = err.message === "Thread not found" ? 404 : 500;
+    res.status(statusCode).json({
+      status: false,
+      message: err.message,
+    });
+  }
+};

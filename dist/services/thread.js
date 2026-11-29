@@ -12,7 +12,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.updateThread = exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.getReplies = exports.deleteThread = exports.createThread = exports.getMyThreads = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
+exports.repostThread = exports.updateThread = exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.getReplies = exports.deleteThread = exports.createThread = exports.getMyThreads = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
 const db_1 = __importDefault(require("../db"));
 const notification_1 = require("./notification");
 const getThreads = (page, limit) => __awaiter(void 0, void 0, void 0, function* () {
@@ -51,6 +51,27 @@ const getThreads = (page, limit) => __awaiter(void 0, void 0, void 0, function* 
                     select: {
                         replies: true,
                         like: true,
+                        reposts: true,
+                    },
+                },
+                repostOf: {
+                    include: {
+                        image: { select: { image: true } },
+                        author: {
+                            select: {
+                                id: true,
+                                username: true,
+                                fullname: true,
+                                profile: { select: { avatar: true } },
+                            },
+                        },
+                        _count: {
+                            select: {
+                                replies: true,
+                                like: true,
+                                reposts: true,
+                            },
+                        },
                     },
                 },
             } })),
@@ -277,6 +298,27 @@ const getReplies = (threadId, page, limit) => __awaiter(void 0, void 0, void 0, 
                     select: {
                         replies: true,
                         like: true,
+                        reposts: true,
+                    },
+                },
+                repostOf: {
+                    include: {
+                        image: { select: { image: true } },
+                        author: {
+                            select: {
+                                id: true,
+                                username: true,
+                                fullname: true,
+                                profile: { select: { avatar: true } },
+                            },
+                        },
+                        _count: {
+                            select: {
+                                replies: true,
+                                like: true,
+                                reposts: true,
+                            },
+                        },
                     },
                 },
             } })),
@@ -444,6 +486,27 @@ const getFollowingThreads = (userId, page, limit) => __awaiter(void 0, void 0, v
                     select: {
                         replies: true,
                         like: true,
+                        reposts: true,
+                    },
+                },
+                repostOf: {
+                    include: {
+                        image: { select: { image: true } },
+                        author: {
+                            select: {
+                                id: true,
+                                username: true,
+                                fullname: true,
+                                profile: { select: { avatar: true } },
+                            },
+                        },
+                        _count: {
+                            select: {
+                                replies: true,
+                                like: true,
+                                reposts: true,
+                            },
+                        },
                     },
                 },
             } })),
@@ -542,3 +605,47 @@ const updateThread = (threadId, userId, content) => __awaiter(void 0, void 0, vo
     });
 });
 exports.updateThread = updateThread;
+const repostThread = (userId, originalThreadId, quoteContent) => __awaiter(void 0, void 0, void 0, function* () {
+    const originalThread = yield db_1.default.thread.findFirst({
+        where: { id: originalThreadId },
+    });
+    if (!originalThread) {
+        throw new Error("Thread not found");
+    }
+    const trimmedQuote = (quoteContent || "").trim();
+    if (!trimmedQuote) {
+        const existingRepost = yield db_1.default.thread.findFirst({
+            where: {
+                userId,
+                repostOfId: originalThreadId,
+                content: null,
+                threadId: null,
+            },
+        });
+        if (existingRepost) {
+            yield db_1.default.thread.delete({
+                where: { id: existingRepost.id },
+            });
+            return { reposted: false, message: "Repost removed", data: null };
+        }
+    }
+    const created = yield db_1.default.thread.create({
+        data: {
+            userId,
+            repostOfId: originalThreadId,
+            content: trimmedQuote || null,
+        },
+    });
+    yield (0, notification_1.createNotification)({
+        type: "REPOST",
+        recipientId: originalThread.userId,
+        actorId: userId,
+        threadId: originalThread.id,
+    });
+    return {
+        reposted: true,
+        message: trimmedQuote ? "Quote thread posted" : "Thread reposted",
+        data: created,
+    };
+});
+exports.repostThread = repostThread;
