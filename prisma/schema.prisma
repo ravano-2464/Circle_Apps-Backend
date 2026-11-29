@@ -50,6 +50,7 @@ model Thread {
   like          Like[]
   notifications Notification[]
   bookmarks     Bookmark[]
+  isEdited      Boolean        @default(false)
   create        DateTime       @default(now())
 }
 

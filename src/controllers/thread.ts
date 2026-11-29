@@ -255,3 +255,38 @@ export const searchThreads = async (req: Request, res: Response) => {
     });
   }
 };
+
+export const updateThread = async (req: Request, res: Response) => {
+  try {
+    const { threadId } = req.params;
+    const userId = Number(res.locals.user);
+    const { content } = req.body;
+
+    const updated = await threadServices.updateThread(
+      +threadId,
+      userId,
+      content
+    );
+
+    res.json({
+      status: true,
+      message: "success update thread",
+      data: updated,
+    });
+  } catch (error) {
+    const err = error as unknown as Error;
+    console.log(err);
+    const statusCode =
+      err.message === "Thread not found"
+        ? 404
+        : err.message.includes("permission")
+        ? 403
+        : err.message === "Content is required"
+        ? 400
+        : 500;
+    res.status(statusCode).json({
+      status: false,
+      message: err.message,
+    });
+  }
+};

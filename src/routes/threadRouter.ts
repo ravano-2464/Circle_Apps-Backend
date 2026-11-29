@@ -13,6 +13,7 @@ import {
   getThreadsByHashtag,
   getFollowingThreads,
   searchThreads,
+  updateThread,
 } from "../controllers/thread";
 
 const threadRouter = Router();
@@ -27,6 +28,7 @@ threadRouter.get("/thread/:id", getThread);
 threadRouter.get("/my-thread", authentication, getMyThread);
 threadRouter.get("/thread-user/:userId", getThreadByUserId);
 threadRouter.get("/replies/:id", authentication, getReplies);
+threadRouter.patch("/thread/:threadId", authentication, updateThread);
 threadRouter.delete("/thread/:threadId", authentication, deleteThread);
 
 export default threadRouter;

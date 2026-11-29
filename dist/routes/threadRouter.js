@@ -18,5 +18,6 @@ threadRouter.get("/thread/:id", thread_1.getThread);
 threadRouter.get("/my-thread", authentication_1.default, thread_1.getMyThread);
 threadRouter.get("/thread-user/:userId", thread_1.getThreadByUserId);
 threadRouter.get("/replies/:id", authentication_1.default, thread_1.getReplies);
+threadRouter.patch("/thread/:threadId", authentication_1.default, thread_1.updateThread);
 threadRouter.delete("/thread/:threadId", authentication_1.default, thread_1.deleteThread);
 exports.default = threadRouter;

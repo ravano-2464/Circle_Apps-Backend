@@ -32,7 +32,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.deleteThread = exports.getReplies = exports.createThread = exports.getMyThread = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
+exports.updateThread = exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.deleteThread = exports.getReplies = exports.createThread = exports.getMyThread = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
 const threadServices = __importStar(require("../services/thread"));
 // const { formatDistanceToNow } = require('date-fns');
 const getThreads = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -265,3 +265,32 @@ const searchThreads = (req, res) => __awaiter(void 0, void 0, void 0, function* 
     }
 });
 exports.searchThreads = searchThreads;
+const updateThread = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        const { threadId } = req.params;
+        const userId = Number(res.locals.user);
+        const { content } = req.body;
+        const updated = yield threadServices.updateThread(+threadId, userId, content);
+        res.json({
+            status: true,
+            message: "success update thread",
+            data: updated,
+        });
+    }
+    catch (error) {
+        const err = error;
+        console.log(err);
+        const statusCode = err.message === "Thread not found"
+            ? 404
+            : err.message.includes("permission")
+                ? 403
+                : err.message === "Content is required"
+                    ? 400
+                    : 500;
+        res.status(statusCode).json({
+            status: false,
+            message: err.message,
+        });
+    }
+});
+exports.updateThread = updateThread;

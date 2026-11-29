@@ -564,3 +564,34 @@ export const searchThreads = async (query: string, mediaOnly = false) => {
     },
   });
 };
+
+export const updateThread = async (
+  threadId: number,
+  userId: number,
+  content: string
+) => {
+  const trimmed = (content || "").trim();
+  if (!trimmed) {
+    throw new Error("Content is required");
+  }
+
+  const existedThread = await db.thread.findFirst({
+    where: { id: threadId },
+  });
+
+  if (!existedThread) {
+    throw new Error("Thread not found");
+  }
+
+  if (existedThread.userId !== userId) {
+    throw new Error("You do not have permission to edit this thread");
+  }
+
+  return await db.thread.update({
+    where: { id: threadId },
+    data: {
+      content: trimmed,
+      isEdited: true,
+    },
+  });
+};

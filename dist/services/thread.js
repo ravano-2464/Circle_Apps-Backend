@@ -12,7 +12,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.getReplies = exports.deleteThread = exports.createThread = exports.getMyThreads = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
+exports.updateThread = exports.searchThreads = exports.getFollowingThreads = exports.getThreadsByHashtag = exports.getTrendingHashtags = exports.getReplies = exports.deleteThread = exports.createThread = exports.getMyThreads = exports.getThreadByUserId = exports.getThread = exports.getThreads = void 0;
 const db_1 = __importDefault(require("../db"));
 const notification_1 = require("./notification");
 const getThreads = (page, limit) => __awaiter(void 0, void 0, void 0, function* () {
@@ -519,3 +519,26 @@ const searchThreads = (query_1, ...args_1) => __awaiter(void 0, [query_1, ...arg
     });
 });
 exports.searchThreads = searchThreads;
+const updateThread = (threadId, userId, content) => __awaiter(void 0, void 0, void 0, function* () {
+    const trimmed = (content || "").trim();
+    if (!trimmed) {
+        throw new Error("Content is required");
+    }
+    const existedThread = yield db_1.default.thread.findFirst({
+        where: { id: threadId },
+    });
+    if (!existedThread) {
+        throw new Error("Thread not found");
+    }
+    if (existedThread.userId !== userId) {
+        throw new Error("You do not have permission to edit this thread");
+    }
+    return yield db_1.default.thread.update({
+        where: { id: threadId },
+        data: {
+            content: trimmed,
+            isEdited: true,
+        },
+    });
+});
+exports.updateThread = updateThread;
