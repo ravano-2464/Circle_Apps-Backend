@@ -59,6 +59,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | **Auth & Security** | `jsonwebtoken 9.0.2`, `bcrypt 5.1.1`, `helmet 8.3.0`, `express-rate-limit 8.7.5`, `cors 2.8.5`, `joi 17.12.3` |
 | **Uploads & Storage** | `multer 1.4.5-lts.1`, `cloudinary 2.2.0` |
 | **Email & Utilities** | `nodemailer 6.9.16`, `date-fns 3.6.0`, `dotenv 16.4.5` |
+| **Testing** | `vitest 5.1.2`, `supertest`, `@types/supertest` |
 
 ---
 
@@ -122,6 +123,8 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `npm start` | `node dist/index.js` | Run compiled production server |
 | `npm run migrate` | `prisma migrate deploy` | Apply pending Prisma migrations |
 | `npm run postinstall` | `prisma generate` | Generate Prisma Client |
+| `npm test` | `vitest run` | Run automated API integration tests |
+| `npm run test:watch` | `vitest` | Run tests in watch mode |
 
 ---
 
@@ -172,6 +175,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `/thread-user/:userId` | `GET` | No | Get threads by user ID |
 | `/replies/:id` | `GET` | Yes | Get paginated replies for a thread |
 | `/thread/:threadId` | `PATCH` | Yes | Edit thread content (`isEdited: true`) |
+| `/thread/:threadId/pin` | `PATCH` | Yes | Pin or unpin a thread on profile (`isPinned`) |
 | `/thread/:threadId` | `DELETE` | Yes | Delete a thread |
 
 ### Likes, Follows & Bookmarks

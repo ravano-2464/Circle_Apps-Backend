@@ -178,7 +178,12 @@ const renderServerDashboardHtml = () => {
     .badge.success { color: var(--green); background: var(--green-bg); }
     .badge.warning { color: var(--yellow); background: var(--yellow-bg); }
     .badge.error { color: var(--red); background: var(--red-bg); }
-    .method { font-family: Consolas, monospace; font-weight: 700; color: var(--blue); }
+    .method-badge { font-family: Consolas, monospace; font-weight: 700; display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; letter-spacing: 0.4px; }
+    .method-GET { color: #22c55e; background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.28); }
+    .method-POST { color: #38bdf8; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.28); }
+    .method-PATCH, .method-PUT { color: #f59e0b; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.28); }
+    .method-DELETE { color: #ef4444; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.28); }
+    .method-OTHER { color: #a855f7; background: rgba(168, 85, 247, 0.14); border: 1px solid rgba(168, 85, 247, 0.28); }
     .path { font-family: Consolas, monospace; color: #d1d5db; word-break: break-all; }
     .empty { text-align: center; padding: 36px; color: var(--muted); font-size: 13px; }
   </style>
@@ -483,7 +488,7 @@ const renderServerDashboardHtml = () => {
           "<td>" + time + "</td>" +
           '<td><span class="badge ' + log.level + '">' + log.level.toUpperCase() + "</span></td>" +
           "<td><strong>" + log.statusCode + "</strong></td>" +
-          '<td class="method">' + log.method + "</td>" +
+          '<td><span class="method-badge method-' + (["GET", "POST", "PATCH", "PUT", "DELETE"].indexOf(log.method) !== -1 ? log.method : "OTHER") + '">' + log.method + "</span></td>" +
           '<td class="path">' + log.path + "</td>" +
           "<td>" + log.durationMs + " ms</td>" +
         "</tr>";
