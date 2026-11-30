@@ -27,6 +27,17 @@ export const getMessagesWithUser = async (req: Request, res: Response) => {
 
     const data = await messageService.getConversation(userId, partnerId);
 
+    if (data.readAt) {
+      const io = getIO();
+      if (io) {
+        io.to(`user:${partnerId}`).emit("messages_read", {
+          readerId: userId,
+          partnerId,
+          readAt: data.readAt,
+        });
+      }
+    }
+
     res.json({
       status: true,
       message: "success",

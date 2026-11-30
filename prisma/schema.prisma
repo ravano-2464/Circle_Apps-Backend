@@ -116,6 +116,7 @@ model Message {
   senderId   Int
   receiverId Int
   isRead     Boolean  @default(false)
+  readAt     DateTime?
   createdAt  DateTime @default(now())
 
   sender   User @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)

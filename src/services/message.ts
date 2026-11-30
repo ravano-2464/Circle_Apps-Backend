@@ -48,8 +48,9 @@ export const sendMessage = async (
   });
 };
 
-export const getConversation = async (userId: number, partnerId: number) => {
-  await db.message.updateMany({
+export const markMessagesAsRead = async (userId: number, partnerId: number) => {
+  const readAt = new Date();
+  const result = await db.message.updateMany({
     where: {
       senderId: partnerId,
       receiverId: userId,
@@ -57,8 +58,18 @@ export const getConversation = async (userId: number, partnerId: number) => {
     },
     data: {
       isRead: true,
+      readAt,
     },
   });
+
+  return {
+    count: result.count,
+    readAt: result.count > 0 ? readAt : null,
+  };
+};
+
+export const getConversation = async (userId: number, partnerId: number) => {
+  const { readAt } = await markMessagesAsRead(userId, partnerId);
 
   const [partner, messages] = await Promise.all([
     db.user.findUnique({
@@ -93,7 +104,7 @@ export const getConversation = async (userId: number, partnerId: number) => {
     }),
   ]);
 
-  return { partner, messages };
+  return { partner, messages, readAt };
 };
 
 export const getConversationsList = async (userId: number) => {
