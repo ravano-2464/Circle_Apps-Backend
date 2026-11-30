@@ -122,6 +122,7 @@ const options: swaggerJsdoc.Options = {
       { name: "Notifications", description: "User notifications" },
       { name: "Bookmarks", description: "Saved thread bookmarks" },
       { name: "Messages", description: "Direct messages" },
+      { name: "Moderation", description: "Block, mute users, and report threads" },
       { name: "System", description: "Server telemetry" },
     ],
     paths: {
@@ -773,6 +774,82 @@ const options: swaggerJsdoc.Options = {
             },
           },
           responses: { 201: { description: "Message sent" } },
+        },
+      },
+
+      "/moderation/block": {
+        post: {
+          tags: ["Moderation"],
+          summary: "Block or unblock a user",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["targetUserId"],
+                  properties: { targetUserId: { type: "integer", example: 2 } },
+                },
+              },
+            },
+          },
+          responses: { 200: { description: "Block status toggled" } },
+        },
+      },
+      "/moderation/mute": {
+        post: {
+          tags: ["Moderation"],
+          summary: "Mute or unmute a user",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["targetUserId"],
+                  properties: { targetUserId: { type: "integer", example: 2 } },
+                },
+              },
+            },
+          },
+          responses: { 200: { description: "Mute status toggled" } },
+        },
+      },
+      "/moderation/status/{targetUserId}": {
+        get: {
+          tags: ["Moderation"],
+          summary: "Get block & mute status for a target user",
+          security: bearerSecurity,
+          parameters: [
+            { name: "targetUserId", in: "path", required: true, schema: { type: "integer" } },
+          ],
+          responses: { 200: { description: "Moderation status" } },
+        },
+      },
+      "/moderation/report": {
+        post: {
+          tags: ["Moderation"],
+          summary: "Report a thread",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["threadId", "reason"],
+                  properties: {
+                    threadId: { type: "integer", example: 1 },
+                    reason: { type: "string", example: "Spam" },
+                    details: { type: "string", example: "Repeated promotional links" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { 201: { description: "Thread reported" } },
         },
       },
 

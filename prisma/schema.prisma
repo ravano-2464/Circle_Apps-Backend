@@ -32,6 +32,11 @@ model User {
   messagesSent          Message[]      @relation("MessageSender")
   messagesReceived      Message[]      @relation("MessageReceiver")
   pollVotes             PollVote[]
+  blocksInitiated       UserBlock[]    @relation("UserBlocker")
+  blocksReceived        UserBlock[]    @relation("UserBlocked")
+  mutesInitiated        UserMute[]     @relation("UserMuter")
+  mutesReceived         UserMute[]     @relation("UserMuted")
+  threadReports         ThreadReport[]
 }
 
 model Profile {
@@ -61,6 +66,7 @@ model Thread {
   isEdited      Boolean        @default(false)
   isPinned      Boolean        @default(false)
   poll          Poll?
+  reports       ThreadReport[]
   create        DateTime       @default(now())
 }
 
@@ -156,4 +162,43 @@ model PollVote {
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([pollId, userId])
+}
+
+
+model UserBlock {
+  id        Int      @id @default(autoincrement())
+  blockerId Int
+  blockedId Int
+  createdAt DateTime @default(now())
+
+  blocker User @relation("UserBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("UserBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+}
+
+model UserMute {
+  id        Int      @id @default(autoincrement())
+  muterId   Int
+  mutedId   Int
+  createdAt DateTime @default(now())
+
+  muter User @relation("UserMuter", fields: [muterId], references: [id], onDelete: Cascade)
+  muted User @relation("UserMuted", fields: [mutedId], references: [id], onDelete: Cascade)
+
+  @@unique([muterId, mutedId])
+}
+
+model ThreadReport {
+  id         Int      @id @default(autoincrement())
+  threadId   Int
+  reporterId Int
+  reason     String
+  details    String?
+  createdAt  DateTime @default(now())
+
+  thread   Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  reporter User   @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([threadId, reporterId])
 }

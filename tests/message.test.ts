@@ -6,6 +6,9 @@ const mockDb = vi.hoisted(() => ({
   user: {
     findUnique: vi.fn(),
   },
+  userBlock: {
+    findFirst: vi.fn().mockResolvedValue(null),
+  },
   message: {
     create: vi.fn(),
     findMany: vi.fn(),

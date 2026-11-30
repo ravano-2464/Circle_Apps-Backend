@@ -8,6 +8,7 @@ import followRouter from "./followRouter";
 import notificationRouter from "./notificationRouter";
 import bookmarkRouter from "./bookmarkRouter";
 import messageRouter from "./messageRouter";
+import moderationRouter from "./moderationRouter";
 
 const router = Router();
 
@@ -20,5 +21,6 @@ router.use("/", followRouter);
 router.use("/", notificationRouter);
 router.use("/", bookmarkRouter);
 router.use("/", messageRouter);
+router.use("/", moderationRouter);
 
 export default router;

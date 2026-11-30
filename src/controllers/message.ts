@@ -80,6 +80,8 @@ export const sendMessage = async (req: Request, res: Response) => {
     const statusCode =
       err.message === "Recipient not found"
         ? 404
+        : err.message.includes("blocked")
+        ? 403
         : err.message.includes("required") || err.message.includes("yourself")
         ? 400
         : 500;

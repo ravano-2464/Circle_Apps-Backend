@@ -2,6 +2,7 @@ import db from "../db";
 import { createNotification } from "./notification";
 import { IThread } from "../types/app";
 import { parsePollInput, pollInclude } from "./poll";
+import { getExcludedUserIds } from "./moderation";
 
 export interface IPaginationMeta {
   page: number;
@@ -11,16 +12,23 @@ export interface IPaginationMeta {
   hasNextPage: boolean;
 }
 
-export const getThreads = async (page?: number, limit?: number) => {
+export const getThreads = async (
+  page?: number,
+  limit?: number,
+  viewerId?: number
+) => {
+  const excludedIds = await getExcludedUserIds(viewerId);
+  const whereClause =
+    excludedIds.length > 0
+      ? { threadId: null, userId: { notIn: excludedIds } }
+      : { threadId: null };
   const shouldPaginate = page !== undefined || limit !== undefined;
   const currentPage = Math.max(1, page || 1);
   const currentLimit = Math.min(50, Math.max(1, limit || 10));
 
   const [threads, total] = await Promise.all([
     db.thread.findMany({
-      where: {
-        threadId: null,
-      },
+      where: whereClause,
       orderBy: {
         id: "desc",
       },
@@ -82,9 +90,7 @@ export const getThreads = async (page?: number, limit?: number) => {
       },
     }),
     db.thread.count({
-      where: {
-        threadId: null,
-      },
+      where: whereClause,
     }),
   ]);
 

@@ -1,6 +1,8 @@
 import { Request, Response } from "express";
 import * as threadServices from "../services/thread";
 import { voteOnPoll } from "../services/poll";
+import jwt from "jsonwebtoken";
+import { getJwtSecret } from "../utils/jwtUtils";
 // const { formatDistanceToNow } = require('date-fns');
 
 export const getThreads = async (req: Request, res: Response) => {
@@ -8,9 +10,21 @@ export const getThreads = async (req: Request, res: Response) => {
     const page = req.query.page ? Number(req.query.page) : undefined;
     const limit = req.query.limit ? Number(req.query.limit) : undefined;
 
+    let viewerId: number | undefined;
+    const authHeader = req.headers.authorization;
+    if (authHeader?.startsWith("Bearer ")) {
+      try {
+        const decoded = jwt.verify(authHeader.split(" ")[1], getJwtSecret()) as { id?: number };
+        if (decoded?.id) viewerId = Number(decoded.id);
+      } catch {
+        // Ignore invalid optional token on public feed
+      }
+    }
+
     const { threads, pagination } = await threadServices.getThreads(
       page,
-      limit
+      limit,
+      viewerId
     );
 
     res.json({

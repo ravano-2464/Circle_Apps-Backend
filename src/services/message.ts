@@ -1,5 +1,6 @@
 import db from "../db";
 import { isUserOnline } from "../libs/socket";
+import { isBlockedBetween } from "./moderation";
 
 export const sendMessage = async (
   senderId: number,
@@ -20,6 +21,11 @@ export const sendMessage = async (
   });
   if (!receiver) {
     throw new Error("Recipient not found");
+  }
+
+  const blocked = await isBlockedBetween(senderId, receiverId);
+  if (blocked) {
+    throw new Error("Cannot send message to a blocked user");
   }
 
   return await db.message.create({
