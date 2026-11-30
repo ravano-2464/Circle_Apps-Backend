@@ -853,6 +853,25 @@ const options: swaggerJsdoc.Options = {
         },
       },
 
+      "/link-preview": {
+        get: {
+          tags: ["Threads"],
+          summary: "Fetch Open Graph metadata preview for an external URL",
+          parameters: [
+            {
+              name: "url",
+              in: "query",
+              required: true,
+              schema: { type: "string", format: "uri" },
+            },
+          ],
+          responses: {
+            200: { description: "Open Graph metadata preview" },
+            400: { description: "Invalid or disallowed URL" },
+          },
+        },
+      },
+
       "/api/v1/health": {
         get: {
           tags: ["System"],

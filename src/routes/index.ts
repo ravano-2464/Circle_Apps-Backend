@@ -9,6 +9,7 @@ import notificationRouter from "./notificationRouter";
 import bookmarkRouter from "./bookmarkRouter";
 import messageRouter from "./messageRouter";
 import moderationRouter from "./moderationRouter";
+import { getLinkPreview } from "../controllers/linkPreview";
 
 const router = Router();
 
@@ -22,5 +23,6 @@ router.use("/", notificationRouter);
 router.use("/", bookmarkRouter);
 router.use("/", messageRouter);
 router.use("/", moderationRouter);
+router.get("/link-preview", getLinkPreview);
 
 export default router;
