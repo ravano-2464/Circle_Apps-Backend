@@ -362,6 +362,33 @@ const options: swaggerJsdoc.Options = {
           responses: { 201: { description: "Thread created" } },
         },
       },
+      "/thread/poll/vote": {
+        post: {
+          tags: ["Threads"],
+          summary: "Vote on a thread poll option",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["pollId", "optionId"],
+                  properties: {
+                    pollId: { type: "integer", example: 1 },
+                    optionId: { type: "integer", example: 2 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: { description: "Vote recorded" },
+            400: { description: "Poll ended or already voted" },
+          },
+        },
+      },
+
       "/thread/repost": {
         post: {
           tags: ["Threads"],

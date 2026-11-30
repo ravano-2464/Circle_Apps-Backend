@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import * as threadServices from "../services/thread";
+import { voteOnPoll } from "../services/poll";
 // const { formatDistanceToNow } = require('date-fns');
 
 export const getThreads = async (req: Request, res: Response) => {
@@ -348,6 +349,36 @@ export const togglePinThread = async (req: Request, res: Response) => {
         : err.message.includes("permission")
         ? 403
         : err.message.includes("Only top-level")
+        ? 400
+        : 500;
+    res.status(statusCode).json({
+      status: false,
+      message: err.message,
+    });
+  }
+};
+
+export const votePoll = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const pollId = Number(req.body.pollId);
+    const optionId = Number(req.body.optionId);
+
+    const poll = await voteOnPoll(userId, pollId, optionId);
+    res.json({
+      status: true,
+      message: "Vote recorded",
+      data: poll,
+    });
+  } catch (error) {
+    const err = error as Error;
+    const statusCode =
+      err.message === "Poll not found"
+        ? 404
+        : err.message.includes("ended") ||
+          err.message.includes("already voted") ||
+          err.message.includes("Invalid") ||
+          err.message.includes("required")
         ? 400
         : 500;
     res.status(statusCode).json({

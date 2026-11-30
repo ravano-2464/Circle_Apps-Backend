@@ -31,6 +31,7 @@ model User {
   bookmarks             Bookmark[]
   messagesSent          Message[]      @relation("MessageSender")
   messagesReceived      Message[]      @relation("MessageReceiver")
+  pollVotes             PollVote[]
 }
 
 model Profile {
@@ -59,6 +60,7 @@ model Thread {
   reposts       Thread[]       @relation("ThreadReposts")
   isEdited      Boolean        @default(false)
   isPinned      Boolean        @default(false)
+  poll          Poll?
   create        DateTime       @default(now())
 }
 
@@ -122,4 +124,36 @@ model Message {
 
   sender   User @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
   receiver User @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+}
+
+
+model Poll {
+  id        Int          @id @default(autoincrement())
+  threadId  Int          @unique
+  expiresAt DateTime
+  createdAt DateTime     @default(now())
+  thread    Thread       @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  options   PollOption[]
+  votes     PollVote[]
+}
+
+model PollOption {
+  id     Int        @id @default(autoincrement())
+  pollId Int
+  text   String
+  poll   Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes  PollVote[]
+}
+
+model PollVote {
+  id        Int        @id @default(autoincrement())
+  pollId    Int
+  optionId  Int
+  userId    Int
+  createdAt DateTime   @default(now())
+  poll      Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option    PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId])
 }

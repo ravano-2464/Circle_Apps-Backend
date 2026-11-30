@@ -1,6 +1,7 @@
 import db from "../db";
 import { createNotification } from "./notification";
 import { IThread } from "../types/app";
+import { parsePollInput, pollInclude } from "./poll";
 
 export interface IPaginationMeta {
   page: number;
@@ -35,6 +36,9 @@ export const getThreads = async (page?: number, limit?: number) => {
             image: true,
           },
         },
+        poll: {
+          include: pollInclude,
+        },
         author: {
           select: {
             id: true,
@@ -57,6 +61,7 @@ export const getThreads = async (page?: number, limit?: number) => {
         repostOf: {
           include: {
             image: { select: { image: true } },
+            poll: { include: pollInclude },
             author: {
               select: {
                 id: true,
@@ -106,10 +111,13 @@ export const getThread = async (threadId: number) => {
     },
     include: {
       image: {
-        select: {
-          image: true,
+          select: {
+            image: true,
+          },
         },
-      },
+        poll: {
+          include: pollInclude,
+        },
       author: {
         select: {
           id: true,
@@ -141,10 +149,13 @@ export const getThreadByUserId = async (userId: number) => {
     orderBy: [{ isPinned: "desc" }, { id: "desc" }],
     include: {
       image: {
-        select: {
-          image: true,
+          select: {
+            image: true,
+          },
         },
-      },
+        poll: {
+          include: pollInclude,
+        },
       author: {
         select: {
           id: true,
@@ -176,10 +187,13 @@ export const getMyThreads = async (userId: number) => {
     orderBy: [{ isPinned: "desc" }, { id: "desc" }],
     include: {
       image: {
-        select: {
-          image: true,
+          select: {
+            image: true,
+          },
         },
-      },
+        poll: {
+          include: pollInclude,
+        },
       author: {
         select: {
           id: true,
@@ -202,8 +216,15 @@ export const getMyThreads = async (userId: number) => {
   });
 };
 
-export const createThread = async (payload: IThread) => {
-  if (!payload.content && (!payload.images || payload.images.length === 0)) {
+export const createThread = async (
+  payload: IThread & { pollOptions?: unknown; pollDurationHours?: unknown }
+) => {
+  const pollData = parsePollInput(payload.pollOptions, payload.pollDurationHours);
+  if (
+    !payload.content &&
+    (!payload.images || payload.images.length === 0) &&
+    !pollData
+  ) {
     throw new Error("Content or images are required to create a thread.");
   }
 
@@ -216,6 +237,21 @@ export const createThread = async (payload: IThread) => {
       threadId: parentId,
     },
   });
+
+  if (pollData && !parentId) {
+    const expiresAt = new Date(
+      Date.now() + pollData.durationHours * 60 * 60 * 1000
+    );
+    await db.poll.create({
+      data: {
+        threadId: thread.id,
+        expiresAt,
+        options: {
+          create: pollData.options.map((text) => ({ text })),
+        },
+      },
+    });
+  }
 
   if (parentId) {
     const parentThread = await db.thread.findUnique({
@@ -303,6 +339,9 @@ export const getReplies = async (
             image: true,
           },
         },
+        poll: {
+          include: pollInclude,
+        },
         author: {
           include: {
             profile: {
@@ -322,6 +361,7 @@ export const getReplies = async (
         repostOf: {
           include: {
             image: { select: { image: true } },
+            poll: { include: pollInclude },
             author: {
               select: {
                 id: true,
@@ -422,10 +462,13 @@ export const getThreadsByHashtag = async (tag: string) => {
     },
     include: {
       image: {
-        select: {
-          image: true,
+          select: {
+            image: true,
+          },
         },
-      },
+        poll: {
+          include: pollInclude,
+        },
       author: {
         select: {
           id: true,
@@ -504,6 +547,9 @@ export const getFollowingThreads = async (
             image: true,
           },
         },
+        poll: {
+          include: pollInclude,
+        },
         author: {
           select: {
             id: true,
@@ -526,6 +572,7 @@ export const getFollowingThreads = async (
         repostOf: {
           include: {
             image: { select: { image: true } },
+            poll: { include: pollInclude },
             author: {
               select: {
                 id: true,
@@ -598,10 +645,13 @@ export const searchThreads = async (query: string, mediaOnly = false) => {
     take: 30,
     include: {
       image: {
-        select: {
-          image: true,
+          select: {
+            image: true,
+          },
         },
-      },
+        poll: {
+          include: pollInclude,
+        },
       author: {
         select: {
           id: true,
