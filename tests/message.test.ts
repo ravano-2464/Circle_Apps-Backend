@@ -23,6 +23,7 @@ vi.mock("../src/libs/socket", () => ({
     to: () => ({ emit: mockEmit }),
   }),
   initSocket: vi.fn(),
+  isUserOnline: vi.fn().mockReturnValue(false),
 }));
 
 import { createApp } from "../src/app";

@@ -1,4 +1,5 @@
 import db from "../db";
+import { isUserOnline } from "../libs/socket";
 
 export const sendMessage = async (
   senderId: number,
@@ -33,6 +34,7 @@ export const sendMessage = async (
           id: true,
           username: true,
           fullname: true,
+          lastSeen: true,
           profile: { select: { avatar: true } },
         },
       },
@@ -41,6 +43,7 @@ export const sendMessage = async (
           id: true,
           username: true,
           fullname: true,
+          lastSeen: true,
           profile: { select: { avatar: true } },
         },
       },
@@ -104,7 +107,11 @@ export const getConversation = async (userId: number, partnerId: number) => {
     }),
   ]);
 
-  return { partner, messages, readAt };
+  const partnerWithStatus = partner
+    ? { ...partner, isOnline: isUserOnline(partner.id) }
+    : null;
+
+  return { partner: partnerWithStatus, messages, readAt };
 };
 
 export const getConversationsList = async (userId: number) => {
@@ -142,6 +149,8 @@ export const getConversationsList = async (userId: number) => {
         id: number;
         username: string;
         fullname: string;
+        lastSeen?: Date | null;
+        isOnline?: boolean;
         profile?: { avatar?: string | null } | null;
       };
       lastMessage: {
@@ -165,7 +174,7 @@ export const getConversationsList = async (userId: number) => {
     const existing = map.get(partner.id);
     if (!existing) {
       map.set(partner.id, {
-        partner,
+        partner: { ...partner, isOnline: isUserOnline(partner.id) },
         lastMessage: {
           id: msg.id,
           content: msg.content,

@@ -1,11 +1,18 @@
 import http from "http";
 import { Server } from "socket.io";
 import jwt from "jsonwebtoken";
+import db from "../db";
 import { getJwtSecret } from "../utils/jwtUtils";
 import { AuthMiddlewareData } from "../types/app";
 import { markMessagesAsRead } from "../services/message";
 
 let io: Server | null = null;
+const onlineUsers = new Map<number, Set<string>>();
+
+export const isUserOnline = (userId: number): boolean => {
+  const sockets = onlineUsers.get(userId);
+  return Boolean(sockets && sockets.size > 0);
+};
 
 export const initSocket = (server: http.Server) => {
   io = new Server(server, {
@@ -30,9 +37,25 @@ export const initSocket = (server: http.Server) => {
   });
 
   io.on("connection", (socket) => {
-    const userId = socket.data.userId;
+    const userId = Number(socket.data.userId);
     if (userId) {
       socket.join(`user:${userId}`);
+
+      let sockets = onlineUsers.get(userId);
+      if (!sockets) {
+        sockets = new Set<string>();
+        onlineUsers.set(userId, sockets);
+      }
+      const wasOffline = sockets.size === 0;
+      sockets.add(socket.id);
+
+      if (wasOffline) {
+        io?.emit("user_status", {
+          userId,
+          isOnline: true,
+          lastSeen: null,
+        });
+      }
     }
 
     socket.on("typing", (payload: { receiverId?: number }) => {
@@ -67,6 +90,31 @@ export const initSocket = (server: http.Server) => {
         }
       } catch (error) {
         console.error("Error marking messages as read via socket:", error);
+      }
+    });
+
+    socket.on("disconnect", async () => {
+      if (!userId) return;
+      const sockets = onlineUsers.get(userId);
+      if (!sockets) return;
+
+      sockets.delete(socket.id);
+      if (sockets.size === 0) {
+        onlineUsers.delete(userId);
+        const lastSeen = new Date();
+        try {
+          await db.user.update({
+            where: { id: userId },
+            data: { lastSeen },
+          });
+        } catch (error) {
+          console.error("Error updating user lastSeen:", error);
+        }
+        io?.emit("user_status", {
+          userId,
+          isOnline: false,
+          lastSeen,
+        });
       }
     });
   });

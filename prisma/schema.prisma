@@ -20,6 +20,7 @@ model User {
   fullname              String
   email                 String         @unique
   password              String
+  lastSeen              DateTime?
   profile               Profile?
   thread                Thread[]
   like                  Like[]
