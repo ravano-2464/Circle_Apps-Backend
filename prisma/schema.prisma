@@ -68,6 +68,10 @@ model Thread {
   poll          Poll?
   reports       ThreadReport[]
   create        DateTime       @default(now())
+
+  @@index([userId, threadId])
+  @@index([threadId, id])
+  @@index([repostOfId])
 }
 
 model ThreadImage {
@@ -83,6 +87,9 @@ model Like {
   userId   Int
   thread   Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([threadId])
+  @@index([userId])
 }
 
 model Follow {
@@ -91,6 +98,9 @@ model Follow {
   followingId Int
   follower    User @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
   following   User @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@index([followerId])
+  @@index([followingId])
 }
 
 model Notification {
@@ -105,6 +115,9 @@ model Notification {
   recipient User    @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
   actor     User    @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
   thread    Thread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, isRead])
+  @@index([recipientId, createdAt])
 }
 
 model Bookmark {
@@ -130,6 +143,9 @@ model Message {
 
   sender   User @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
   receiver User @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([senderId, receiverId, createdAt])
+  @@index([receiverId, isRead])
 }
 
 
