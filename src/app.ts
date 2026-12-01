@@ -7,6 +7,7 @@ import db from "./db";
 import router from "./routes";
 import { swaggerSpec } from "./docs/swagger";
 import { apiLimiter } from "./middlewares/rateLimiter";
+import { globalErrorHandler, notFoundHandler } from "./middlewares/errorHandler";
 import {
   getServerSnapshot,
   monitorEmitter,
@@ -123,6 +124,8 @@ export const createApp = () => {
   );
 
   app.use(router);
+  app.use(notFoundHandler);
+  app.use(globalErrorHandler);
 
   return app;
 };

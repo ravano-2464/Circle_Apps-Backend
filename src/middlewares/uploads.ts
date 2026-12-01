@@ -48,22 +48,8 @@ const upload = multer({
 const multerMiddleware = () => {
   return async (req: Request, res: Response, next: NextFunction) => {
     upload(req, res, async (err) => {
-      if (err instanceof multer.MulterError) {
-        if (err.code === "LIMIT_FILE_SIZE") {
-          return res.status(401).json({
-            status: false,
-            message: "File too large",
-          });
-        }
-        return res.status(500).json({
-          status: false,
-          message: err.message,
-        });
-      } else if (err) {
-        return res.status(500).json({
-          status: false,
-          message: err,
-        });
+      if (err) {
+        return next(err);
       }
 
       const files = req.files as
