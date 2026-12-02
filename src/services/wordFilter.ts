@@ -1,9 +1,12 @@
 import db from "../db";
 
 export const validateCleanContent = async (
-  text?: string | null
+  input?: string | Array<string | null | undefined> | null
 ): Promise<void> => {
-  if (!text || !text.trim()) return;
+  const texts = (Array.isArray(input) ? input : [input])
+    .map((item) => (item || "").trim())
+    .filter(Boolean);
+  if (texts.length === 0) return;
   if (!db.blockedWord?.findMany) return;
 
   const activeWords = await db.blockedWord.findMany({
@@ -16,7 +19,7 @@ export const validateCleanContent = async (
   for (const entry of activeWords) {
     const escaped = entry.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const regex = new RegExp(`\\b${escaped}\\b`, "i");
-    if (regex.test(text)) {
+    if (texts.some((text) => regex.test(text))) {
       throw new Error(
         `Your content contains a restricted word: "${entry.word}"`
       );

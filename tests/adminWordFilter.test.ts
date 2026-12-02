@@ -134,3 +134,14 @@ describe("Admin Report Moderation Actions", () => {
     expect(res.body.status).toBe(true);
   });
 });
+
+
+describe("Poll Options Word Filter", () => {
+  it("validateCleanContent should block restricted words in poll options array", async () => {
+    mockDb.blockedWord.findMany.mockResolvedValueOnce([{ word: "bunuh" }]);
+
+    await expect(
+      validateCleanContent(["Pilih mana?", "Opsi aman", "Opsi bunuh"])
+    ).rejects.toThrow(/restricted word/i);
+  });
+});

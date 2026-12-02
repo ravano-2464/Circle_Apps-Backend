@@ -226,8 +226,11 @@ export const getMyThreads = async (userId: number) => {
 export const createThread = async (
   payload: IThread & { pollOptions?: unknown; pollDurationHours?: unknown }
 ) => {
-  await validateCleanContent(payload.content);
   const pollData = parsePollInput(payload.pollOptions, payload.pollDurationHours);
+  await validateCleanContent([
+    payload.content,
+    ...(pollData?.options ?? []),
+  ]);
   if (
     !payload.content &&
     (!payload.images || payload.images.length === 0) &&
