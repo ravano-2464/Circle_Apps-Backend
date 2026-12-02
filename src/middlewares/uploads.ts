@@ -7,9 +7,6 @@ cloudinaryConfig();
 
 const storage = multer.memoryStorage();
 
-const MAX_IMAGE_SIZE = 1024 * 1024 * 4; // 4 MB
-const MAX_VIDEO_SIZE = 1024 * 1024 * 25; // 25 MB
-
 const uploadBufferToCloudinary = (
   buffer: Buffer,
   folder: string
@@ -30,13 +27,9 @@ const uploadBufferToCloudinary = (
 
 const upload = multer({
   storage,
-  limits: {
-    fileSize: MAX_VIDEO_SIZE,
-  },
 }).fields([
   {
     name: "image",
-    maxCount: 4,
   },
   {
     name: "avatar",
@@ -58,20 +51,6 @@ const validateFileMedia = (file: Express.Multer.File, allowVideo: boolean) => {
       message: allowVideo
         ? "Only image and video files are allowed"
         : "Only image files are allowed",
-    };
-  }
-
-  if (isImage && file.size > MAX_IMAGE_SIZE) {
-    return {
-      status: 413,
-      message: "File size exceeds 4 MB limit",
-    };
-  }
-
-  if (isVideo && file.size > MAX_VIDEO_SIZE) {
-    return {
-      status: 413,
-      message: "Video size exceeds 25 MB limit",
     };
   }
 
@@ -146,6 +125,26 @@ const multerMiddleware = () => {
           }
         } catch (error) {
           console.log(error);
+          const cloudErr = error as { http_code?: number; message?: string };
+          const msg = cloudErr?.message || "";
+          const isSizeLimit =
+            cloudErr?.http_code === 413 ||
+            /file size too large|maximum is|too large/i.test(msg);
+
+          if (isSizeLimit) {
+            return res.status(413).json({
+              status: false,
+              message: "Media file exceeds Cloudinary account upload limit",
+            });
+          }
+
+          if (cloudErr?.http_code === 400 && msg) {
+            return res.status(400).json({
+              status: false,
+              message: msg,
+            });
+          }
+
           return res.status(500).json({
             status: false,
             message: "Failed to upload media to Cloudinary",
