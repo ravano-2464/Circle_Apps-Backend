@@ -1,0 +1,147 @@
+import db from "../db";
+
+const MAX_SUSPEND_DAYS = 1825; // 5 years
+
+export const listUsersForAdmin = async (search?: string) => {
+  const query = search?.trim();
+  return db.user.findMany({
+    where: query
+      ? {
+          OR: [
+            { username: { contains: query, mode: "insensitive" } },
+            { fullname: { contains: query, mode: "insensitive" } },
+            { email: { contains: query, mode: "insensitive" } },
+          ],
+        }
+      : undefined,
+    orderBy: [{ role: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      username: true,
+      fullname: true,
+      email: true,
+      role: true,
+      suspendedUntil: true,
+      profile: {
+        select: {
+          avatar: true,
+        },
+      },
+    },
+  });
+};
+
+const getManageableTargetUser = async (
+  adminId: number,
+  targetUserId: number,
+  action: "suspend" | "ban"
+) => {
+  if (adminId === targetUserId) {
+    throw new Error(`You cannot ${action} your own account`);
+  }
+
+  const target = await db.user.findUnique({
+    where: { id: targetUserId },
+    select: { id: true, username: true, email: true, role: true },
+  });
+
+  if (!target) {
+    throw new Error("User not found");
+  }
+
+  if (target.role === "ADMIN") {
+    throw new Error(`Cannot ${action} an admin account`);
+  }
+
+  return target;
+};
+
+export const suspendUser = async (
+  adminId: number,
+  targetUserId: number,
+  days: number
+) => {
+  if (!Number.isInteger(days) || days < 1 || days > MAX_SUSPEND_DAYS) {
+    throw new Error(
+      `Suspend duration must be between 1 and ${MAX_SUSPEND_DAYS} days`
+    );
+  }
+
+  await getManageableTargetUser(adminId, targetUserId, "suspend");
+
+  const suspendedUntil = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+
+  return db.user.update({
+    where: { id: targetUserId },
+    data: { suspendedUntil },
+    select: {
+      id: true,
+      username: true,
+      fullname: true,
+      email: true,
+      role: true,
+      suspendedUntil: true,
+    },
+  });
+};
+
+export const unsuspendUser = async (targetUserId: number) => {
+  const target = await db.user.findUnique({
+    where: { id: targetUserId },
+    select: { id: true },
+  });
+
+  if (!target) {
+    throw new Error("User not found");
+  }
+
+  return db.user.update({
+    where: { id: targetUserId },
+    data: { suspendedUntil: null },
+    select: {
+      id: true,
+      username: true,
+      fullname: true,
+      email: true,
+      role: true,
+      suspendedUntil: true,
+    },
+  });
+};
+
+export const banUserPermanently = async (
+  adminId: number,
+  targetUserId: number,
+  reason?: string
+) => {
+  const target = await getManageableTargetUser(adminId, targetUserId, "ban");
+  const normalizedEmail = target.email.trim().toLowerCase();
+  const normalizedReason = reason?.trim() || null;
+
+  await db.$transaction(async (tx) => {
+    await tx.bannedEmail.upsert({
+      where: { email: normalizedEmail },
+      update: { reason: normalizedReason },
+      create: {
+        email: normalizedEmail,
+        reason: normalizedReason,
+      },
+    });
+
+    await tx.user.delete({
+      where: { id: targetUserId },
+    });
+  });
+
+  return {
+    id: target.id,
+    username: target.username,
+    email: normalizedEmail,
+  };
+};
+
+export const listBannedEmails = async () => {
+  return db.bannedEmail.findMany({
+    orderBy: { createdAt: "desc" },
+  });
+};

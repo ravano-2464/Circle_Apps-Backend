@@ -12,12 +12,16 @@ export const requireAdmin = async (
       return res.status(401).json({ status: false, message: "Unauthorized" });
     }
 
-    const user = await db.user.findUnique({
-      where: { id: userId },
-      select: { role: true },
-    });
+    let role = res.locals.userRole as string | undefined;
+    if (!role) {
+      const user = await db.user.findUnique({
+        where: { id: userId },
+        select: { role: true },
+      });
+      role = user?.role;
+    }
 
-    if (!user || user.role !== "ADMIN") {
+    if (role !== "ADMIN") {
       return res.status(403).json({
         status: false,
         message: "Admin access required",

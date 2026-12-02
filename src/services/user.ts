@@ -11,6 +11,22 @@ export const register = async (payload: IRegister) => {
     throw new Error(error.details[0].message);
   }
 
+  if (typeof db?.bannedEmail?.findFirst === "function") {
+    const isBanned = await db.bannedEmail.findFirst({
+      where: {
+        email: {
+          equals: value.email.trim(),
+          mode: "insensitive",
+        },
+      },
+    });
+    if (isBanned) {
+      throw new Error(
+        "This email has been permanently banned and cannot be used to register"
+      );
+    }
+  }
+
   const isExist = await db.user.findFirst({
     where: {
       OR: [{ username: value.username }, { email: value.email }],
@@ -58,6 +74,12 @@ export const login = async (
 
   if (!isMatch) {
     throw new Error("User or password is not valid");
+  }
+
+  if (user.suspendedUntil && user.suspendedUntil > new Date()) {
+    throw new Error(
+      `Your account is suspended until ${user.suspendedUntil.toISOString()}`
+    );
   }
 
   const token = jwt.sign({ id: user.id }, getJwtSecret(), {

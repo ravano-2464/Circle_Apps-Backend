@@ -14,7 +14,9 @@ export const register = async (req: Request, res: Response) => {
     console.log(err);
 
     const statusCode =
-      err.message === "Username or Email has already exist"
+      err.message.includes("permanently banned")
+        ? 403
+        : err.message === "Username or Email has already exist"
         ? 409
         : err.message
         ? 400
@@ -49,7 +51,9 @@ export const login = async (req: Request, res: Response) => {
     console.log(err);
 
     const statusCode =
-      err.message === "User or password is not valid" ? 401 : 500;
+      err.message.startsWith("Your account is suspended")
+        ? 403
+        : err.message === "User or password is not valid" ? 401 : 500;
 
     res.status(statusCode).json({
       status: false,

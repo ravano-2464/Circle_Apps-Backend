@@ -1,9 +1,14 @@
 import { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
+import db from "../db";
 import { AuthMiddlewareData } from "../types/app";
 import { getJwtSecret } from "../utils/jwtUtils";
 
-const authentication = (req: Request, res: Response, next: NextFunction) => {
+const authentication = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
   try {
     const authorization = req.headers.authorization;
     const token = authorization?.split(" ")[1];
@@ -19,7 +24,32 @@ const authentication = (req: Request, res: Response, next: NextFunction) => {
       return res.status(401).json({ status: false, message: "Unauthorized" });
     }
 
-    res.locals.user = (decoded as AuthMiddlewareData).id;
+    const rawUserId = (decoded as AuthMiddlewareData).id;
+    const userId = Number(rawUserId);
+
+    if (typeof db?.user?.findUnique === "function" && !Number.isNaN(userId)) {
+      const user = await db.user.findUnique({
+        where: { id: userId },
+        select: { id: true, role: true, suspendedUntil: true },
+      });
+
+      if (!user) {
+        return res
+          .status(401)
+          .json({ status: false, message: "Account no longer exists" });
+      }
+
+      if (user.suspendedUntil && user.suspendedUntil > new Date()) {
+        return res.status(403).json({
+          status: false,
+          message: `Your account is suspended until ${user.suspendedUntil.toISOString()}`,
+        });
+      }
+
+      res.locals.userRole = user.role;
+    }
+
+    res.locals.user = rawUserId;
     res.locals.loginSession = decoded;
 
     next();

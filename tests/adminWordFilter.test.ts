@@ -5,7 +5,15 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 const mockDb = vi.hoisted(() => ({
   user: {
     findUnique: vi.fn(),
+    findMany: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
   },
+  bannedEmail: {
+    findMany: vi.fn(),
+    upsert: vi.fn(),
+  },
+  $transaction: vi.fn(async (cb) => cb(mockDb)),
   blockedWord: {
     findMany: vi.fn(),
     findUnique: vi.fn(),
@@ -143,5 +151,73 @@ describe("Poll Options Word Filter", () => {
     await expect(
       validateCleanContent(["Pilih mana?", "Opsi aman", "Opsi bunuh"])
     ).rejects.toThrow(/restricted word/i);
+  });
+});
+
+describe("Admin User Suspend & Permanent Ban API Tests", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("PATCH /admin/users/:id/suspend should suspend a user for up to 5 years (1825 days)", async () => {
+    mockDb.user.findUnique
+      .mockResolvedValueOnce({ id: 3, role: "ADMIN", suspendedUntil: null })
+      .mockResolvedValueOnce({ id: 1, username: "alice", email: "alice@example.com", role: "USER" });
+    mockDb.user.update.mockResolvedValueOnce({
+      id: 1,
+      username: "alice",
+      suspendedUntil: new Date(Date.now() + 1825 * 86400000),
+    });
+
+    const res = await request(app)
+      .patch("/admin/users/1/suspend")
+      .set("Authorization", `Bearer ${tokenAdmin}`)
+      .send({ days: 1825 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe(true);
+  });
+
+  it("PATCH /admin/users/:id/suspend should reject durations over 1825 days", async () => {
+    mockDb.user.findUnique.mockResolvedValueOnce({ id: 3, role: "ADMIN", suspendedUntil: null });
+
+    const res = await request(app)
+      .patch("/admin/users/1/suspend")
+      .set("Authorization", `Bearer ${tokenAdmin}`)
+      .send({ days: 2000 });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("DELETE /admin/users/:id/ban should record BannedEmail and delete user", async () => {
+    mockDb.user.findUnique
+      .mockResolvedValueOnce({ id: 3, role: "ADMIN", suspendedUntil: null })
+      .mockResolvedValueOnce({ id: 2, username: "bob", email: "Bob@Example.com", role: "USER" });
+    mockDb.bannedEmail.upsert.mockResolvedValueOnce({ id: 1, email: "bob@example.com" });
+    mockDb.user.delete.mockResolvedValueOnce({ id: 2 });
+
+    const res = await request(app)
+      .delete("/admin/users/2/ban")
+      .set("Authorization", `Bearer ${tokenAdmin}`)
+      .send({ reason: "Spam" });
+
+    expect(res.status).toBe(200);
+    expect(mockDb.bannedEmail.upsert).toHaveBeenCalled();
+    expect(mockDb.user.delete).toHaveBeenCalledWith({ where: { id: 2 } });
+  });
+
+  it("Suspended user token should be blocked with 403", async () => {
+    mockDb.user.findUnique.mockResolvedValueOnce({
+      id: 1,
+      role: "USER",
+      suspendedUntil: new Date(Date.now() + 86400000),
+    });
+
+    const res = await request(app)
+      .get("/admin/users")
+      .set("Authorization", `Bearer ${tokenUser}`);
+
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/suspended/i);
   });
 });

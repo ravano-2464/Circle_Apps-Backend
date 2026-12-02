@@ -2,13 +2,18 @@ import { Router } from "express";
 import authentication from "../middlewares/authentication";
 import { requireAdmin } from "../middlewares/adminAuth";
 import {
+  banUserAccount,
   createBlockedWord,
   dismissReport,
+  getAdminUsers,
+  getBannedEmails,
   getBlockedWords,
   getReports,
   removeBlockedWord,
   removeReportedThread,
+  suspendUserAccount,
   toggleBlockedWord,
+  unsuspendUserAccount,
 } from "../controllers/admin";
 
 const adminRouter = Router();
@@ -22,5 +27,10 @@ adminRouter.delete("/admin/blocked-words/:id", removeBlockedWord);
 adminRouter.get("/admin/reports", getReports);
 adminRouter.delete("/admin/reports/:id", dismissReport);
 adminRouter.delete("/admin/threads/:threadId", removeReportedThread);
+adminRouter.get("/admin/users", getAdminUsers);
+adminRouter.patch("/admin/users/:id/suspend", suspendUserAccount);
+adminRouter.patch("/admin/users/:id/unsuspend", unsuspendUserAccount);
+adminRouter.delete("/admin/users/:id/ban", banUserAccount);
+adminRouter.get("/admin/banned-emails", getBannedEmails);
 
 export default adminRouter;

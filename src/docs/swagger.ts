@@ -983,6 +983,58 @@ const options: swaggerJsdoc.Options = {
         },
       },
 
+      "/admin/users": {
+        get: {
+          tags: ["Admin"],
+          summary: "List users for moderation (Admin only)",
+          security: bearerSecurity,
+          parameters: [{ name: "search", in: "query", schema: { type: "string" } }],
+          responses: { 200: { description: "Users list" } },
+        },
+      },
+      "/admin/users/{id}/suspend": {
+        patch: {
+          tags: ["Admin"],
+          summary: "Suspend a user account for 1 to 1825 days (Admin only)",
+          security: bearerSecurity,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: { type: "object", properties: { days: { type: "integer", minimum: 1, maximum: 1825 } }, required: ["days"] } } },
+          },
+          responses: { 200: { description: "User suspended" }, 400: { description: "Invalid input" }, 404: { description: "User not found" } },
+        },
+      },
+      "/admin/users/{id}/unsuspend": {
+        patch: {
+          tags: ["Admin"],
+          summary: "Lift suspension on a user account (Admin only)",
+          security: bearerSecurity,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { 200: { description: "Suspension lifted" }, 404: { description: "User not found" } },
+        },
+      },
+      "/admin/users/{id}/ban": {
+        delete: {
+          tags: ["Admin"],
+          summary: "Permanently ban and delete a user and block their email (Admin only)",
+          security: bearerSecurity,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          requestBody: {
+            content: { "application/json": { schema: { type: "object", properties: { reason: { type: "string" } } } } },
+          },
+          responses: { 200: { description: "User banned and deleted" }, 400: { description: "Invalid action" }, 404: { description: "User not found" } },
+        },
+      },
+      "/admin/banned-emails": {
+        get: {
+          tags: ["Admin"],
+          summary: "List permanently banned emails (Admin only)",
+          security: bearerSecurity,
+          responses: { 200: { description: "Banned emails list" } },
+        },
+      },
+
       "/api/v1/health": {
         get: {
           tags: ["System"],

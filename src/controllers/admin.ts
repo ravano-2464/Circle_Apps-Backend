@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import * as wordFilterService from "../services/wordFilter";
+import * as adminUserService from "../services/adminUser";
 
 export const getBlockedWords = async (_req: Request, res: Response) => {
   try {
@@ -90,5 +91,103 @@ export const removeReportedThread = async (req: Request, res: Response) => {
     const err = error as Error;
     const statusCode = err.message.includes("not found") ? 404 : 500;
     res.status(statusCode).json({ status: false, message: err.message });
+  }
+};
+
+const getUserActionErrorStatus = (message: string) => {
+  if (message.includes("not found")) return 404;
+  if (
+    message.includes("cannot") ||
+    message.includes("Cannot") ||
+    message.includes("must be between")
+  ) {
+    return 400;
+  }
+  return 500;
+};
+
+export const getAdminUsers = async (req: Request, res: Response) => {
+  try {
+    const search =
+      typeof req.query.search === "string" ? req.query.search : undefined;
+    const users = await adminUserService.listUsersForAdmin(search);
+    res.json({ status: true, message: "success", data: users });
+  } catch (error) {
+    const err = error as Error;
+    res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+export const suspendUserAccount = async (req: Request, res: Response) => {
+  try {
+    const adminId = Number(res.locals.user);
+    const targetUserId = Number(req.params.id);
+    const days = Number(req.body.days);
+    const updated = await adminUserService.suspendUser(
+      adminId,
+      targetUserId,
+      days
+    );
+    res.json({
+      status: true,
+      message: "User account suspended",
+      data: updated,
+    });
+  } catch (error) {
+    const err = error as Error;
+    res
+      .status(getUserActionErrorStatus(err.message))
+      .json({ status: false, message: err.message });
+  }
+};
+
+export const unsuspendUserAccount = async (req: Request, res: Response) => {
+  try {
+    const targetUserId = Number(req.params.id);
+    const updated = await adminUserService.unsuspendUser(targetUserId);
+    res.json({
+      status: true,
+      message: "User suspension lifted",
+      data: updated,
+    });
+  } catch (error) {
+    const err = error as Error;
+    res
+      .status(getUserActionErrorStatus(err.message))
+      .json({ status: false, message: err.message });
+  }
+};
+
+export const banUserAccount = async (req: Request, res: Response) => {
+  try {
+    const adminId = Number(res.locals.user);
+    const targetUserId = Number(req.params.id);
+    const reason =
+      typeof req.body?.reason === "string" ? req.body.reason : undefined;
+    const banned = await adminUserService.banUserPermanently(
+      adminId,
+      targetUserId,
+      reason
+    );
+    res.json({
+      status: true,
+      message: "User permanently banned and deleted",
+      data: banned,
+    });
+  } catch (error) {
+    const err = error as Error;
+    res
+      .status(getUserActionErrorStatus(err.message))
+      .json({ status: false, message: err.message });
+  }
+};
+
+export const getBannedEmails = async (_req: Request, res: Response) => {
+  try {
+    const emails = await adminUserService.listBannedEmails();
+    res.json({ status: true, message: "success", data: emails });
+  } catch (error) {
+    const err = error as Error;
+    res.status(500).json({ status: false, message: err.message });
   }
 };

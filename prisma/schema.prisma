@@ -26,6 +26,7 @@ model User {
   email                 String         @unique
   password              String
   role                  Role           @default(USER)
+  suspendedUntil        DateTime?
   lastSeen              DateTime?
   profile               Profile?
   thread                Thread[]
@@ -230,5 +231,13 @@ model BlockedWord {
   id        Int      @id @default(autoincrement())
   word      String   @unique
   isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+
+model BannedEmail {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  reason    String?
   createdAt DateTime @default(now())
 }
