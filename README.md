@@ -49,8 +49,16 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 - 🖼️ **Media Upload Pipeline (`Multer` + `Cloudinary`)**
   - Supports multi-file uploads (`image` up to 4 files, `avatar` 1 file, `cover` 1 file) with a **4 MB** per-file limit and automatic local temp-file cleanup (`fs.unlinkSync`).
 
+- 🗳️ **Thread Polls, Link Previews & Moderation**
+  - Thread **Poll / Voting** (`Poll`, `PollOption`, `PollVote`) with `POST /thread/poll/vote`.
+  - **Open Graph Link Preview** (`GET /link-preview?url=...`) with 30m in-memory TTL cache and SSRF protection.
+  - **Block / Mute User & Report Thread** (`/moderation/block`, `/moderation/mute`, `/moderation/blocked`, `/moderation/muted`, `/moderation/report`) with feed & DM enforcement.
+- 💬 **DM Read Receipts & Online/Last Seen Presence**
+  - Socket.IO `typing`, `stop_typing`, `mark_read`, `messages_read`, and `user_status` events backed by `Message.readAt` and `User.lastSeen`.
+- 🛡️ **Centralized Error Handling & Docker**
+  - Global `notFoundHandler` (`404`) and `globalErrorHandler` (Multer `413`, invalid JSON `400`, production-safe `500`), plus `Dockerfile` and root `docker-compose.yml`.
 - 🗄️ **Database & ORM (`Prisma` + `PostgreSQL`)**
-  - Includes `prisma/schema.prisma` and `prisma/migrations/` for `User`, `Profile`, `Thread`, `ThreadImage`, `Like`, `Follow`, `Notification`, `Bookmark`, and `Message`.
+  - Includes `prisma/schema.prisma`, `prisma/seed.ts` (admin user seeding + `Role`), performance `@@index` directives, and `prisma/migrations/`.
 
 ---
 
@@ -138,6 +146,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `npm run lint:fix` | `eslint . --ext .ts --fix` | Auto-fix ESLint issues |
 | `npm run format` | `prettier --write "src/**/*.ts" "tests/**/*.ts"` | Format Backend source & test files with Prettier |
 | `npm run format:check` | `prettier --check "src/**/*.ts" "tests/**/*.ts"` | Verify Prettier formatting |
+| `npm run seed` | `ts-node prisma/seed.ts` | Seed initial ADMIN user and profile |
 
 ---
 
@@ -166,6 +175,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `/user-suggest` | `GET` | Yes | Get suggested users |
 | `/forgot-password` | `POST` | No | Send password reset email (rate-limited) |
 | `/reset-password` | `POST` | No | Reset password with token (rate-limited) |
+| `/auth/change-password` | `PATCH` | Yes | Change password while logged in |
 
 ### Profile
 | Endpoint | Method | Auth | Description |
@@ -181,6 +191,8 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 |---|---|---|---|
 | `/thread` | `POST` | Yes | Create thread or reply (up to 4 `image` files) |
 | `/thread/repost` | `POST` | Yes | Repost or Quote Thread (with optional comment & `REPOST` notification) |
+| `/thread/poll/vote` | `POST` | Yes | Vote on a thread poll option |
+| `/link-preview` | `GET` | No | Fetch Open Graph preview for an external URL |
 | `/threads` | `GET` | No | Get paginated public threads (`?page=&limit=`) |
 | `/threads/following` | `GET` | Yes | Get paginated threads from followed users |
 | `/threads/trending` | `GET` | No | Get top trending `#hashtags` |
@@ -218,6 +230,16 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `/messages/conversations` | `GET` | Yes | Get DM conversation summaries & `totalUnread` |
 | `/messages/:partnerId` | `GET` | Yes | Get 1-on-1 chat history with a user |
 | `/messages` | `POST` | Yes | Send DM and emit real-time `receive_message` |
+
+### Moderation
+| Endpoint | Method | Auth | Description |
+|---|---|---|---|
+| `/moderation/block` | `POST` | Yes | Block or unblock a user |
+| `/moderation/mute` | `POST` | Yes | Mute or unmute a user |
+| `/moderation/blocked` | `GET` | Yes | List users blocked by current user |
+| `/moderation/muted` | `GET` | Yes | List users muted by current user |
+| `/moderation/status/:targetUserId` | `GET` | Yes | Get block & mute status for a user |
+| `/moderation/report` | `POST` | Yes | Report a thread |
 
 ---
 
