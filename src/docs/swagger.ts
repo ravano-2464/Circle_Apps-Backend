@@ -1026,6 +1026,19 @@ const options: swaggerJsdoc.Options = {
           responses: { 200: { description: "User banned and deleted" }, 400: { description: "Invalid action" }, 404: { description: "User not found" } },
         },
       },
+      "/admin/users/{id}/role": {
+        patch: {
+          tags: ["Admin"],
+          summary: "Update a user role between USER and ADMIN (Admin only)",
+          security: bearerSecurity,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: { type: "object", properties: { role: { type: "string", enum: ["USER", "ADMIN"] } }, required: ["role"] } } },
+          },
+          responses: { 200: { description: "User role updated" }, 400: { description: "Invalid action" }, 404: { description: "User not found" } },
+        },
+      },
       "/admin/banned-emails": {
         get: {
           tags: ["Admin"],

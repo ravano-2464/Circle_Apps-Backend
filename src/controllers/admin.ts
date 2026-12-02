@@ -99,7 +99,8 @@ const getUserActionErrorStatus = (message: string) => {
   if (
     message.includes("cannot") ||
     message.includes("Cannot") ||
-    message.includes("must be between")
+    message.includes("must be between") ||
+    message.includes("Invalid role")
   ) {
     return 400;
   }
@@ -189,5 +190,28 @@ export const getBannedEmails = async (_req: Request, res: Response) => {
   } catch (error) {
     const err = error as Error;
     res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+export const changeUserRole = async (req: Request, res: Response) => {
+  try {
+    const adminId = Number(res.locals.user);
+    const targetUserId = Number(req.params.id);
+    const role = req.body?.role as "USER" | "ADMIN";
+    const updated = await adminUserService.updateUserRole(
+      adminId,
+      targetUserId,
+      role
+    );
+    res.json({
+      status: true,
+      message: "User role updated",
+      data: updated,
+    });
+  } catch (error) {
+    const err = error as Error;
+    res
+      .status(getUserActionErrorStatus(err.message))
+      .json({ status: false, message: err.message });
   }
 };

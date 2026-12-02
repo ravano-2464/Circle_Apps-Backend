@@ -145,3 +145,42 @@ export const listBannedEmails = async () => {
     orderBy: { createdAt: "desc" },
   });
 };
+
+export const updateUserRole = async (
+  adminId: number,
+  targetUserId: number,
+  role: "USER" | "ADMIN"
+) => {
+  if (role !== "USER" && role !== "ADMIN") {
+    throw new Error("Invalid role");
+  }
+
+  if (adminId === targetUserId) {
+    throw new Error("You cannot change your own role");
+  }
+
+  const target = await db.user.findUnique({
+    where: { id: targetUserId },
+    select: { id: true },
+  });
+
+  if (!target) {
+    throw new Error("User not found");
+  }
+
+  return db.user.update({
+    where: { id: targetUserId },
+    data: {
+      role,
+      ...(role === "ADMIN" ? { suspendedUntil: null } : {}),
+    },
+    select: {
+      id: true,
+      username: true,
+      fullname: true,
+      email: true,
+      role: true,
+      suspendedUntil: true,
+    },
+  });
+};

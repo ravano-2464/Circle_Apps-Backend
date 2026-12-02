@@ -206,6 +206,26 @@ describe("Admin User Suspend & Permanent Ban API Tests", () => {
     expect(mockDb.user.delete).toHaveBeenCalledWith({ where: { id: 2 } });
   });
 
+  it("PATCH /admin/users/:id/role should promote USER to ADMIN", async () => {
+    mockDb.user.findUnique
+      .mockResolvedValueOnce({ id: 3, role: "ADMIN", suspendedUntil: null })
+      .mockResolvedValueOnce({ id: 1 });
+    mockDb.user.update.mockResolvedValueOnce({
+      id: 1,
+      username: "alice",
+      role: "ADMIN",
+      suspendedUntil: null,
+    });
+
+    const res = await request(app)
+      .patch("/admin/users/1/role")
+      .set("Authorization", `Bearer ${tokenAdmin}`)
+      .send({ role: "ADMIN" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.role).toBe("ADMIN");
+  });
+
   it("Suspended user token should be blocked with 403", async () => {
     mockDb.user.findUnique.mockResolvedValueOnce({
       id: 1,

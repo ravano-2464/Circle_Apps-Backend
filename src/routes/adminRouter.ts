@@ -3,6 +3,7 @@ import authentication from "../middlewares/authentication";
 import { requireAdmin } from "../middlewares/adminAuth";
 import {
   banUserAccount,
+  changeUserRole,
   createBlockedWord,
   dismissReport,
   getAdminUsers,
@@ -31,6 +32,7 @@ adminRouter.get("/admin/users", getAdminUsers);
 adminRouter.patch("/admin/users/:id/suspend", suspendUserAccount);
 adminRouter.patch("/admin/users/:id/unsuspend", unsuspendUserAccount);
 adminRouter.delete("/admin/users/:id/ban", banUserAccount);
+adminRouter.patch("/admin/users/:id/role", changeUserRole);
 adminRouter.get("/admin/banned-emails", getBannedEmails);
 
 export default adminRouter;
