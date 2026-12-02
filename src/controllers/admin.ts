@@ -67,3 +67,28 @@ export const getReports = async (_req: Request, res: Response) => {
     res.status(500).json({ status: false, message: err.message });
   }
 };
+
+
+export const dismissReport = async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    await wordFilterService.dismissThreadReport(id);
+    res.json({ status: true, message: "Report dismissed" });
+  } catch (error) {
+    const err = error as Error;
+    const statusCode = err.message.includes("not found") ? 404 : 500;
+    res.status(statusCode).json({ status: false, message: err.message });
+  }
+};
+
+export const removeReportedThread = async (req: Request, res: Response) => {
+  try {
+    const threadId = Number(req.params.threadId);
+    await wordFilterService.deleteReportedThread(threadId);
+    res.json({ status: true, message: "Thread deleted by admin" });
+  } catch (error) {
+    const err = error as Error;
+    const statusCode = err.message.includes("not found") ? 404 : 500;
+    res.status(statusCode).json({ status: false, message: err.message });
+  }
+};

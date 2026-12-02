@@ -13,8 +13,14 @@ const mockDb = vi.hoisted(() => ({
     update: vi.fn(),
     delete: vi.fn(),
   },
+  thread: {
+    findUnique: vi.fn(),
+    delete: vi.fn(),
+  },
   threadReport: {
     findMany: vi.fn(),
+    findUnique: vi.fn(),
+    delete: vi.fn(),
   },
 }));
 
@@ -97,5 +103,34 @@ describe("Admin Panel & Word Filter API Tests", () => {
     await expect(
       validateCleanContent("Jangan pernah bunuh karakter itu")
     ).rejects.toThrow(/restricted word/i);
+  });
+});
+
+
+describe("Admin Report Moderation Actions", () => {
+  it("DELETE /admin/reports/:id should dismiss a report", async () => {
+    mockDb.user.findUnique.mockResolvedValueOnce({ role: "ADMIN" });
+    mockDb.threadReport.findUnique.mockResolvedValueOnce({ id: 7 });
+    mockDb.threadReport.delete.mockResolvedValueOnce({ id: 7 });
+
+    const res = await request(app)
+      .delete("/admin/reports/7")
+      .set("Authorization", `Bearer ${tokenAdmin}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe(true);
+  });
+
+  it("DELETE /admin/threads/:threadId should delete a reported thread", async () => {
+    mockDb.user.findUnique.mockResolvedValueOnce({ role: "ADMIN" });
+    mockDb.thread.findUnique.mockResolvedValueOnce({ id: 15 });
+    mockDb.thread.delete.mockResolvedValueOnce({ id: 15 });
+
+    const res = await request(app)
+      .delete("/admin/threads/15")
+      .set("Authorization", `Bearer ${tokenAdmin}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe(true);
   });
 });

@@ -92,3 +92,31 @@ export const listThreadReports = async () => {
     },
   });
 };
+
+
+export const dismissThreadReport = async (reportId: number) => {
+  const existing = await db.threadReport.findUnique({
+    where: { id: reportId },
+  });
+  if (!existing) {
+    throw new Error("Report not found");
+  }
+
+  return await db.threadReport.delete({
+    where: { id: reportId },
+  });
+};
+
+export const deleteReportedThread = async (threadId: number) => {
+  const existing = await db.thread.findUnique({
+    where: { id: threadId },
+    select: { id: true },
+  });
+  if (!existing) {
+    throw new Error("Thread not found");
+  }
+
+  return await db.thread.delete({
+    where: { id: threadId },
+  });
+};

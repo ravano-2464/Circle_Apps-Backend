@@ -964,6 +964,24 @@ const options: swaggerJsdoc.Options = {
           responses: { 200: { description: "Thread reports list" } },
         },
       },
+      "/admin/reports/{id}": {
+        delete: {
+          tags: ["Admin"],
+          summary: "Dismiss/close a thread report (Admin only)",
+          security: bearerSecurity,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { 200: { description: "Report dismissed" }, 404: { description: "Report not found" } },
+        },
+      },
+      "/admin/threads/{threadId}": {
+        delete: {
+          tags: ["Admin"],
+          summary: "Delete a reported thread (Admin only)",
+          security: bearerSecurity,
+          parameters: [{ name: "threadId", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { 200: { description: "Thread deleted" }, 404: { description: "Thread not found" } },
+        },
+      },
 
       "/api/v1/health": {
         get: {
