@@ -1,6 +1,8 @@
 import { Router } from "express";
 import authentication from "../middlewares/authentication";
 import {
+  getBlockedList,
+  getMutedList,
   getStatus,
   reportThread,
   toggleBlock,
@@ -11,6 +13,8 @@ const moderationRouter = Router();
 
 moderationRouter.post("/moderation/block", authentication, toggleBlock);
 moderationRouter.post("/moderation/mute", authentication, toggleMute);
+moderationRouter.get("/moderation/blocked", authentication, getBlockedList);
+moderationRouter.get("/moderation/muted", authentication, getMutedList);
 moderationRouter.get(
   "/moderation/status/:targetUserId",
   authentication,

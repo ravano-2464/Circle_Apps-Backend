@@ -97,6 +97,40 @@ describe("Moderation API Integration Tests", () => {
     expect(res.body.data).toEqual({ isBlocked: true, isMuted: false });
   });
 
+  it("GET /moderation/blocked should return blocked users list", async () => {
+    mockDb.userBlock.findMany.mockResolvedValueOnce([
+      {
+        createdAt: new Date().toISOString(),
+        blocked: { id: 2, username: "spammer", fullname: "Spammer", profile: null },
+      },
+    ]);
+
+    const res = await request(app)
+      .get("/moderation/blocked")
+      .set("Authorization", `Bearer ${tokenUser1}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0].username).toBe("spammer");
+  });
+
+  it("GET /moderation/muted should return muted users list", async () => {
+    mockDb.userMute.findMany.mockResolvedValueOnce([
+      {
+        createdAt: new Date().toISOString(),
+        muted: { id: 3, username: "noisy", fullname: "Noisy", profile: null },
+      },
+    ]);
+
+    const res = await request(app)
+      .get("/moderation/muted")
+      .set("Authorization", `Bearer ${tokenUser1}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0].username).toBe("noisy");
+  });
+
   it("POST /moderation/report should return 409 on duplicate report", async () => {
     mockDb.thread.findUnique.mockResolvedValueOnce({ id: 5 });
     mockDb.threadReport.findUnique.mockResolvedValueOnce({ id: 20 });

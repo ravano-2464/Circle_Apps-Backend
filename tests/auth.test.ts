@@ -8,9 +8,11 @@ const mockDb = vi.hoisted(() => ({
     findFirst: vi.fn(),
     findUnique: vi.fn(),
     create: vi.fn(),
+    update: vi.fn(),
   },
   profile: {
     create: vi.fn(),
+    update: vi.fn(),
   },
 }));
 
@@ -142,6 +144,38 @@ describe("Auth API Integration Tests", () => {
 
       expect(res.status).toBe(200);
       expect(res.body.status).toBe(true);
+    });
+  });
+
+  describe("PATCH /auth/change-password", () => {
+    it("should return 400 when current password is incorrect", async () => {
+      const token = jwt.sign({ id: 5 }, "test-jwt-secret", { expiresIn: "1h" });
+      const hashedPassword = await bcrypt.hash("oldpass123", 10);
+      mockDb.user.findUnique.mockResolvedValueOnce({ id: 5, password: hashedPassword });
+
+      const res = await request(app)
+        .patch("/auth/change-password")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ currentPassword: "wrongpassword", newPassword: "newpass123" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/incorrect/i);
+    });
+
+    it("should return 200 and update password when current password matches", async () => {
+      const token = jwt.sign({ id: 5 }, "test-jwt-secret", { expiresIn: "1h" });
+      const hashedPassword = await bcrypt.hash("oldpass123", 10);
+      mockDb.user.findUnique.mockResolvedValueOnce({ id: 5, password: hashedPassword });
+      mockDb.user.update.mockResolvedValueOnce({ id: 5 });
+
+      const res = await request(app)
+        .patch("/auth/change-password")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ currentPassword: "oldpass123", newPassword: "newpass123" });
+
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe(true);
+      expect(mockDb.user.update).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -98,3 +98,26 @@ export const reportThread = async (req: Request, res: Response) => {
     res.status(statusCode).json({ status: false, message: err.message });
   }
 };
+
+
+export const getBlockedList = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const data = await moderationService.getBlockedUsers(userId);
+    res.json({ status: true, message: "success", data });
+  } catch (error) {
+    const err = error as Error;
+    res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+export const getMutedList = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const data = await moderationService.getMutedUsers(userId);
+    res.json({ status: true, message: "success", data });
+  } catch (error) {
+    const err = error as Error;
+    res.status(500).json({ status: false, message: err.message });
+  }
+};

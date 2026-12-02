@@ -196,3 +196,48 @@ export const reportThread = async (
     },
   });
 };
+
+
+export const getBlockedUsers = async (userId: number) => {
+  const rows = await db.userBlock.findMany({
+    where: { blockerId: userId },
+    orderBy: { createdAt: "desc" },
+    include: {
+      blocked: {
+        select: {
+          id: true,
+          username: true,
+          fullname: true,
+          profile: { select: { avatar: true, bio: true } },
+        },
+      },
+    },
+  });
+
+  return rows.map((row) => ({
+    ...row.blocked,
+    blockedAt: row.createdAt,
+  }));
+};
+
+export const getMutedUsers = async (userId: number) => {
+  const rows = await db.userMute.findMany({
+    where: { muterId: userId },
+    orderBy: { createdAt: "desc" },
+    include: {
+      muted: {
+        select: {
+          id: true,
+          username: true,
+          fullname: true,
+          profile: { select: { avatar: true, bio: true } },
+        },
+      },
+    },
+  });
+
+  return rows.map((row) => ({
+    ...row.muted,
+    mutedAt: row.createdAt,
+  }));
+};

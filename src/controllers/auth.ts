@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import jwt from "jsonwebtoken";
+import * as bcrypt from "bcrypt";
 import db from "../db";
 import { sendResetPasswordEmail } from "../services/email";
 import { getJwtSecret, hashPassword, verifyToken } from "../utils/jwtUtils";
@@ -79,5 +80,58 @@ export const resetPassword = async (req: Request, res: Response) => {
       status: false,
       message: "Invalid or expired token",
     });
+  }
+};
+
+
+export const changePassword = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        status: false,
+        message: "currentPassword and newPassword are required",
+      });
+    }
+
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({
+        status: false,
+        message: "New password must be at least 6 characters",
+      });
+    }
+
+    const user = await db.user.findUnique({
+      where: { id: userId },
+      select: { id: true, password: true },
+    });
+
+    if (!user) {
+      return res.status(404).json({ status: false, message: "User not found" });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(400).json({
+        status: false,
+        message: "Current password is incorrect",
+      });
+    }
+
+    const hashedPassword = await hashPassword(newPassword);
+    await db.user.update({
+      where: { id: userId },
+      data: { password: hashedPassword },
+    });
+
+    return res.status(200).json({
+      status: true,
+      message: "Password updated successfully",
+    });
+  } catch (error) {
+    const err = error as Error;
+    return res.status(500).json({ status: false, message: err.message });
   }
 };

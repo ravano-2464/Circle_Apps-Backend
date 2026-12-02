@@ -162,6 +162,33 @@ const options: swaggerJsdoc.Options = {
           },
         },
       },
+      "/auth/change-password": {
+        patch: {
+          tags: ["Auth"],
+          summary: "Change password while logged in",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["currentPassword", "newPassword"],
+                  properties: {
+                    currentPassword: { type: "string", format: "password" },
+                    newPassword: { type: "string", format: "password" },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: { description: "Password updated successfully" },
+            400: { description: "Invalid current password or short new password" },
+          },
+        },
+      },
+
       "/auth/check": {
         get: {
           tags: ["Auth"],
@@ -815,6 +842,22 @@ const options: swaggerJsdoc.Options = {
             },
           },
           responses: { 200: { description: "Mute status toggled" } },
+        },
+      },
+      "/moderation/blocked": {
+        get: {
+          tags: ["Moderation"],
+          summary: "List users blocked by the authenticated user",
+          security: bearerSecurity,
+          responses: { 200: { description: "Blocked users list" } },
+        },
+      },
+      "/moderation/muted": {
+        get: {
+          tags: ["Moderation"],
+          summary: "List users muted by the authenticated user",
+          security: bearerSecurity,
+          responses: { 200: { description: "Muted users list" } },
         },
       },
       "/moderation/status/{targetUserId}": {
