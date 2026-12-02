@@ -7,6 +7,11 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum Role {
+  USER
+  ADMIN
+}
+
 enum NotificationType {
   LIKE
   REPLY
@@ -20,6 +25,7 @@ model User {
   fullname              String
   email                 String         @unique
   password              String
+  role                  Role           @default(USER)
   lastSeen              DateTime?
   profile               Profile?
   thread                Thread[]
