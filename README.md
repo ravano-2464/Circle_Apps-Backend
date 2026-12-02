@@ -53,6 +53,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
   - Thread **Poll / Voting** (`Poll`, `PollOption`, `PollVote`) with `POST /thread/poll/vote`.
   - **Open Graph Link Preview** (`GET /link-preview?url=...`) with 30m in-memory TTL cache and SSRF protection.
   - **Block / Mute User & Report Thread** (`/moderation/block`, `/moderation/mute`, `/moderation/blocked`, `/moderation/muted`, `/moderation/report`) with feed & DM enforcement.
+  - **Admin Panel, Word Filter & Account Moderation** (`/admin/*` protected by `requireAdmin`): manage `BlockedWord` rules (enforced across threads, poll options, DMs, and profile bio/fullname/username), dismiss or delete reported threads, suspend users (`1–1825` days), permanently ban users with `BannedEmail` registration blocking, and promote/demote `USER` ↔ `ADMIN` roles. Covered by automated unit & API tests in `tests/adminWordFilter.test.ts`.
 - 💬 **DM Read Receipts & Online/Last Seen Presence**
   - Socket.IO `typing`, `stop_typing`, `mark_read`, `messages_read`, and `user_status` events backed by `Message.readAt` and `User.lastSeen`.
 - 🛡️ **Centralized Error Handling & Docker**
@@ -140,7 +141,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `npm start` | `node dist/index.js` | Run compiled production server |
 | `npm run migrate` | `prisma migrate deploy` | Apply pending Prisma migrations |
 | `npm run postinstall` | `prisma generate` | Generate Prisma Client |
-| `npm test` | `vitest run` | Run automated API integration tests |
+| `npm test` | `vitest run` | Run automated unit & API integration tests (including `tests/adminWordFilter.test.ts`) |
 | `npm run test:watch` | `vitest` | Run tests in watch mode |
 | `npm run lint` | `eslint . --ext .ts` | Check TypeScript code quality with ESLint |
 | `npm run lint:fix` | `eslint . --ext .ts --fix` | Auto-fix ESLint issues |
@@ -240,6 +241,23 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `/moderation/muted` | `GET` | Yes | List users muted by current user |
 | `/moderation/status/:targetUserId` | `GET` | Yes | Get block & mute status for a user |
 | `/moderation/report` | `POST` | Yes | Report a thread |
+
+### Admin (`ADMIN` Role Required)
+| Endpoint | Method | Auth | Description |
+|---|---|---|---|
+| `/admin/blocked-words` | `GET` | Admin | List all configured `BlockedWord` filter rules |
+| `/admin/blocked-words` | `POST` | Admin | Add a new blocked word (`409` if duplicate) |
+| `/admin/blocked-words/:id/toggle` | `PATCH` | Admin | Toggle a blocked word active/inactive status |
+| `/admin/blocked-words/:id` | `DELETE` | Admin | Delete a blocked word rule |
+| `/admin/reports` | `GET` | Admin | List reported threads with reporter & author details |
+| `/admin/reports/:id` | `DELETE` | Admin | Dismiss/close a thread report |
+| `/admin/threads/:threadId` | `DELETE` | Admin | Delete a reported thread |
+| `/admin/users` | `GET` | Admin | List users for moderation (`?search=` filter) |
+| `/admin/users/:id/suspend` | `PATCH` | Admin | Suspend a user account (`days`: `1–1825`) |
+| `/admin/users/:id/unsuspend` | `PATCH` | Admin | Lift an active user suspension |
+| `/admin/users/:id/ban` | `DELETE` | Admin | Permanently delete user & block email in `BannedEmail` |
+| `/admin/users/:id/role` | `PATCH` | Admin | Update user role (`USER` or `ADMIN`) |
+| `/admin/banned-emails` | `GET` | Admin | List permanently banned email addresses |
 
 ---
 
