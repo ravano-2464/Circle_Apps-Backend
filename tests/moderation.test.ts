@@ -58,7 +58,9 @@ describe("Moderation API Integration Tests", () => {
   });
 
   it("POST /moderation/block should block a target user", async () => {
-    mockDb.user.findUnique.mockResolvedValueOnce({ id: 2 });
+    mockDb.user.findUnique
+      .mockResolvedValueOnce({ id: 1, role: "USER", suspendedUntil: null })
+      .mockResolvedValueOnce({ id: 2 });
     mockDb.userBlock.findUnique.mockResolvedValueOnce(null);
     mockDb.userBlock.create.mockResolvedValueOnce({ id: 10 });
 
@@ -72,7 +74,9 @@ describe("Moderation API Integration Tests", () => {
   });
 
   it("POST /moderation/mute should mute a target user", async () => {
-    mockDb.user.findUnique.mockResolvedValueOnce({ id: 2 });
+    mockDb.user.findUnique
+      .mockResolvedValueOnce({ id: 1, role: "USER", suspendedUntil: null })
+      .mockResolvedValueOnce({ id: 2 });
     mockDb.userMute.findUnique.mockResolvedValueOnce(null);
     mockDb.userMute.create.mockResolvedValueOnce({ id: 11 });
 

@@ -151,7 +151,9 @@ describe("Auth API Integration Tests", () => {
     it("should return 400 when current password is incorrect", async () => {
       const token = jwt.sign({ id: 5 }, "test-jwt-secret", { expiresIn: "1h" });
       const hashedPassword = await bcrypt.hash("oldpass123", 10);
-      mockDb.user.findUnique.mockResolvedValueOnce({ id: 5, password: hashedPassword });
+      mockDb.user.findUnique
+        .mockResolvedValueOnce({ id: 5, role: "USER", suspendedUntil: null })
+        .mockResolvedValueOnce({ id: 5, password: hashedPassword });
 
       const res = await request(app)
         .patch("/auth/change-password")
@@ -165,7 +167,9 @@ describe("Auth API Integration Tests", () => {
     it("should return 200 and update password when current password matches", async () => {
       const token = jwt.sign({ id: 5 }, "test-jwt-secret", { expiresIn: "1h" });
       const hashedPassword = await bcrypt.hash("oldpass123", 10);
-      mockDb.user.findUnique.mockResolvedValueOnce({ id: 5, password: hashedPassword });
+      mockDb.user.findUnique
+        .mockResolvedValueOnce({ id: 5, role: "USER", suspendedUntil: null })
+        .mockResolvedValueOnce({ id: 5, password: hashedPassword });
       mockDb.user.update.mockResolvedValueOnce({ id: 5 });
 
       const res = await request(app)

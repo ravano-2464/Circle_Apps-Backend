@@ -33,20 +33,22 @@ const authentication = async (
         select: { id: true, role: true, suspendedUntil: true },
       });
 
-      if (!user) {
+      if (user === null) {
         return res
           .status(401)
           .json({ status: false, message: "Account no longer exists" });
       }
 
-      if (user.suspendedUntil && user.suspendedUntil > new Date()) {
+      if (user?.suspendedUntil && user.suspendedUntil > new Date()) {
         return res.status(403).json({
           status: false,
           message: `Your account is suspended until ${user.suspendedUntil.toISOString()}`,
         });
       }
 
-      res.locals.userRole = user.role;
+      if (user?.role) {
+        res.locals.userRole = user.role;
+      }
     }
 
     res.locals.user = rawUserId;

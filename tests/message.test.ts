@@ -82,7 +82,9 @@ describe("Direct Message (DM) API Integration Tests", () => {
     });
 
     it("should return 404 when recipient does not exist", async () => {
-      mockDb.user.findUnique.mockResolvedValueOnce(null);
+      mockDb.user.findUnique
+        .mockResolvedValueOnce({ id: 1, role: "USER", suspendedUntil: null })
+        .mockResolvedValueOnce(null);
 
       const res = await request(app)
         .post("/messages")
@@ -93,7 +95,9 @@ describe("Direct Message (DM) API Integration Tests", () => {
     });
 
     it("should create message and emit receive_message via Socket.io", async () => {
-      mockDb.user.findUnique.mockResolvedValueOnce({ id: 2 });
+      mockDb.user.findUnique
+        .mockResolvedValueOnce({ id: 1, role: "USER", suspendedUntil: null })
+        .mockResolvedValueOnce({ id: 2 });
       mockDb.message.create.mockResolvedValueOnce({
         id: 55,
         content: "Halo Agus!",
@@ -119,7 +123,9 @@ describe("Direct Message (DM) API Integration Tests", () => {
   describe("GET /messages/:partnerId", () => {
     it("should mark incoming unread messages as read and return chat history", async () => {
       mockDb.message.updateMany.mockResolvedValueOnce({ count: 1 });
-      mockDb.user.findUnique.mockResolvedValueOnce({
+      mockDb.user.findUnique
+        .mockResolvedValueOnce({ id: 1, role: "USER", suspendedUntil: null })
+        .mockResolvedValueOnce({
         id: 2,
         username: "agus",
         fullname: "Agus",
