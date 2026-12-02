@@ -57,6 +57,7 @@ export const getProfile = async (userId: number) => {
           username: true,
           fullname: true,
           id: true,
+          role: true,
           follower: {
             select: {
               followingId: true

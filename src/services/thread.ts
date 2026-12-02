@@ -3,6 +3,7 @@ import { createNotification } from "./notification";
 import { IThread } from "../types/app";
 import { parsePollInput, pollInclude } from "./poll";
 import { getExcludedUserIds } from "./moderation";
+import { validateCleanContent } from "./wordFilter";
 
 export interface IPaginationMeta {
   page: number;
@@ -225,6 +226,7 @@ export const getMyThreads = async (userId: number) => {
 export const createThread = async (
   payload: IThread & { pollOptions?: unknown; pollDurationHours?: unknown }
 ) => {
+  await validateCleanContent(payload.content);
   const pollData = parsePollInput(payload.pollOptions, payload.pollDurationHours);
   if (
     !payload.content &&
@@ -685,6 +687,7 @@ export const updateThread = async (
   userId: number,
   content: string
 ) => {
+  await validateCleanContent(content);
   const trimmed = (content || "").trim();
   if (!trimmed) {
     throw new Error("Content is required");

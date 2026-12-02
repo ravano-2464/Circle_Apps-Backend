@@ -124,7 +124,7 @@ export const createThread = async (req: Request, res: Response) => {
     const err = error as unknown as Error;
     console.log(err);
 
-    res.status(500).json({
+    res.status(err.message.includes("restricted word") ? 400 : 500).json({
       status: false,
       message: err.message,
     });

@@ -82,7 +82,7 @@ export const sendMessage = async (req: Request, res: Response) => {
         ? 404
         : err.message.includes("blocked")
         ? 403
-        : err.message.includes("required") || err.message.includes("yourself")
+        : err.message.includes("required") || err.message.includes("yourself") || err.message.includes("restricted word")
         ? 400
         : 500;
     res.status(statusCode).json({ status: false, message: err.message });

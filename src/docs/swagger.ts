@@ -123,6 +123,7 @@ const options: swaggerJsdoc.Options = {
       { name: "Bookmarks", description: "Saved thread bookmarks" },
       { name: "Messages", description: "Direct messages" },
       { name: "Moderation", description: "Block, mute users, and report threads" },
+      { name: "Admin", description: "Admin panel: word filter & reports" },
       { name: "System", description: "Server telemetry" },
     ],
     paths: {
@@ -912,6 +913,55 @@ const options: swaggerJsdoc.Options = {
             200: { description: "Open Graph metadata preview" },
             400: { description: "Invalid or disallowed URL" },
           },
+        },
+      },
+
+      "/admin/blocked-words": {
+        get: {
+          tags: ["Admin"],
+          summary: "List all configured filter words (Admin only)",
+          security: bearerSecurity,
+          responses: { 200: { description: "List of filter words" }, 403: { description: "Admin access required" } },
+        },
+        post: {
+          tags: ["Admin"],
+          summary: "Add a restricted word to the filter list (Admin only)",
+          security: bearerSecurity,
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { type: "object", required: ["word"], properties: { word: { type: "string", example: "bunuh" } } },
+              },
+            },
+          },
+          responses: { 201: { description: "Word added" } },
+        },
+      },
+      "/admin/blocked-words/{id}/toggle": {
+        patch: {
+          tags: ["Admin"],
+          summary: "Toggle a word between blocked and allowed (Admin only)",
+          security: bearerSecurity,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { 200: { description: "Word status toggled" } },
+        },
+      },
+      "/admin/blocked-words/{id}": {
+        delete: {
+          tags: ["Admin"],
+          summary: "Delete a word from the filter list (Admin only)",
+          security: bearerSecurity,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { 200: { description: "Word deleted" } },
+        },
+      },
+      "/admin/reports": {
+        get: {
+          tags: ["Admin"],
+          summary: "List all thread reports (Admin only)",
+          security: bearerSecurity,
+          responses: { 200: { description: "Thread reports list" } },
         },
       },
 

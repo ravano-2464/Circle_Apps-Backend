@@ -1,6 +1,7 @@
 import db from "../db";
 import { isUserOnline } from "../libs/socket";
 import { isBlockedBetween } from "./moderation";
+import { validateCleanContent } from "./wordFilter";
 
 export const sendMessage = async (
   senderId: number,
@@ -11,6 +12,7 @@ export const sendMessage = async (
   if (!trimmed) {
     throw new Error("Message content is required");
   }
+  await validateCleanContent(trimmed);
   if (senderId === receiverId) {
     throw new Error("Cannot send message to yourself");
   }
