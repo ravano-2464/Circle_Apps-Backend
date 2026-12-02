@@ -7,13 +7,16 @@ cloudinaryConfig();
 
 const storage = multer.memoryStorage();
 
+const MAX_IMAGE_SIZE = 1024 * 1024 * 4; // 4 MB
+const MAX_VIDEO_SIZE = 1024 * 1024 * 25; // 25 MB
+
 const uploadBufferToCloudinary = (
   buffer: Buffer,
   folder: string
 ): Promise<string> => {
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
-      { folder },
+      { folder, resource_type: "auto" },
       (error, result) => {
         if (error || !result) {
           return reject(error || new Error("Cloudinary upload failed"));
@@ -28,7 +31,7 @@ const uploadBufferToCloudinary = (
 const upload = multer({
   storage,
   limits: {
-    fileSize: 1024 * 1024 * 4,
+    fileSize: MAX_VIDEO_SIZE,
   },
 }).fields([
   {
@@ -45,6 +48,36 @@ const upload = multer({
   },
 ]);
 
+const validateFileMedia = (file: Express.Multer.File, allowVideo: boolean) => {
+  const isVideo = file.mimetype.startsWith("video/");
+  const isImage = file.mimetype.startsWith("image/");
+
+  if (!isImage && !(allowVideo && isVideo)) {
+    return {
+      status: 400,
+      message: allowVideo
+        ? "Only image and video files are allowed"
+        : "Only image files are allowed",
+    };
+  }
+
+  if (isImage && file.size > MAX_IMAGE_SIZE) {
+    return {
+      status: 413,
+      message: "File size exceeds 4 MB limit",
+    };
+  }
+
+  if (isVideo && file.size > MAX_VIDEO_SIZE) {
+    return {
+      status: 413,
+      message: "Video size exceeds 25 MB limit",
+    };
+  }
+
+  return null;
+};
+
 const multerMiddleware = () => {
   return async (req: Request, res: Response, next: NextFunction) => {
     upload(req, res, async (err) => {
@@ -60,19 +93,37 @@ const multerMiddleware = () => {
         try {
           const { image, avatar, cover } = files;
           if (image && image.length > 0) {
-            const imagesUrls = await Promise.all(
-              image.map(async (img) => {
+            for (const media of image) {
+              const validationError = validateFileMedia(media, true);
+              if (validationError) {
+                return res.status(validationError.status).json({
+                  status: false,
+                  message: validationError.message,
+                });
+              }
+            }
+
+            const mediaUrls = await Promise.all(
+              image.map(async (media) => {
                 const secureUrl = await uploadBufferToCloudinary(
-                  img.buffer,
+                  media.buffer,
                   "Threads"
                 );
                 return { image: secureUrl };
               })
             );
-            req.body.images = imagesUrls;
+            req.body.images = mediaUrls;
           }
 
           if (avatar && avatar.length > 0) {
+            const validationError = validateFileMedia(avatar[0], false);
+            if (validationError) {
+              return res.status(validationError.status).json({
+                status: false,
+                message: validationError.message,
+              });
+            }
+
             req.body.avatar = await uploadBufferToCloudinary(
               avatar[0].buffer,
               "Profiles"
@@ -80,6 +131,14 @@ const multerMiddleware = () => {
           }
 
           if (cover && cover.length > 0) {
+            const validationError = validateFileMedia(cover[0], false);
+            if (validationError) {
+              return res.status(validationError.status).json({
+                status: false,
+                message: validationError.message,
+              });
+            }
+
             req.body.cover = await uploadBufferToCloudinary(
               cover[0].buffer,
               "Profiles"
