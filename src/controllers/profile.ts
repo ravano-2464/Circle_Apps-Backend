@@ -16,7 +16,8 @@ export const updateProfile = async (req: Request, res: Response) => {
     const err = error as unknown as Error;
     console.log(err);
 
-    res.status(500).json({
+    const statusCode = err.message.includes("restricted word") ? 400 : 500;
+    res.status(statusCode).json({
       status: false,
       message: err.message,
     });
@@ -37,7 +38,8 @@ export const getProfile = async (req: Request, res: Response) => {
     const err = error as unknown as Error;
     console.log(err);
 
-    res.status(500).json({
+    const statusCode = err.message.includes("restricted word") ? 400 : 500;
+    res.status(statusCode).json({
       status: false,
       message: err.message,
     });
@@ -58,7 +60,8 @@ export const getProfileById = async (req: Request, res: Response) => {
     const err = error as unknown as Error;
     console.log(err);
 
-    res.status(500).json({
+    const statusCode = err.message.includes("restricted word") ? 400 : 500;
+    res.status(statusCode).json({
       status: false,
       message: err.message,
     });
@@ -78,7 +81,8 @@ export const getAllProfileUsers = async (req: Request, res: Response) => {
     const err = error as unknown as Error;
     console.log(err);
 
-    res.status(500).json({
+    const statusCode = err.message.includes("restricted word") ? 400 : 500;
+    res.status(statusCode).json({
       status: false,
       message: err.message,
     });

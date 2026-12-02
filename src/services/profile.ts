@@ -1,7 +1,9 @@
 import db from "../db";
 import { IEditProfile, IProfile } from "../types/app";
+import { validateCleanContent } from "./wordFilter";
 
 export const updateProfile = async (userId: number, payload: IProfile) => {
+  await validateCleanContent([payload.bio, payload.fullname, payload.username]);
   const dataToUpdate: Partial<IEditProfile> = {};
 
   if (payload.bio !== undefined && payload.bio !== null) {

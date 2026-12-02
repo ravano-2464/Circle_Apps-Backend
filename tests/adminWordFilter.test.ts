@@ -38,6 +38,7 @@ vi.mock("../src/db", () => ({
 
 import { createApp } from "../src/app";
 import { validateCleanContent } from "../src/services/wordFilter";
+import { updateProfile } from "../src/services/profile";
 
 const app = createApp();
 let tokenUser: string;
@@ -239,5 +240,21 @@ describe("Admin User Suspend & Permanent Ban API Tests", () => {
 
     expect(res.status).toBe(403);
     expect(res.body.message).toMatch(/suspended/i);
+  });
+});
+
+describe("Profile Word Filter", () => {
+  it("updateProfile should block restricted words in bio, fullname, or username", async () => {
+    mockDb.blockedWord.findMany.mockResolvedValueOnce([{ word: "kasar" }]);
+
+    await expect(
+      updateProfile(1, { bio: "Ini bio kasar", fullname: "Budi", username: "budi" })
+    ).rejects.toThrow(/restricted word/i);
+
+    mockDb.blockedWord.findMany.mockResolvedValueOnce([{ word: "kasar" }]);
+
+    await expect(
+      updateProfile(1, { fullname: "Nama kasar" })
+    ).rejects.toThrow(/restricted word/i);
   });
 });
