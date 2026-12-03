@@ -47,7 +47,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
   - Real-time Server-Sent Events (SSE) monitor displaying **Success (`2xx/3xx`)**, **Warning (`4xx`)**, and **Error (`5xx`)** request counts, latency, RAM/DB health, HTML5 Canvas **Live Traffic Timeline**, and **Status Distribution** donut chart.
 
 - 🖼️ **Media Upload Pipeline (`Multer` + `Cloudinary`)**
-  - Supports multi-file uploads (`image` up to 4 files, `avatar` 1 file, `cover` 1 file) with a **4 MB** per-file limit and automatic local temp-file cleanup (`fs.unlinkSync`).
+  - Supports unlimited multi-image and video uploads on threads (`image`), plus `avatar` and `cover` uploads, streamed via `os.tmpdir()` disk storage, 6 MB chunked Cloudinary `upload_large` for videos, sequential upload processing, Cloudinary quota `413` handling, and automatic temp-file cleanup.
 
 - 🗳️ **Thread Polls, Link Previews & Moderation**
   - Thread **Poll / Voting** (`Poll`, `PollOption`, `PollVote`) with `POST /thread/poll/vote`.
@@ -258,6 +258,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `/admin/users/:id/ban` | `DELETE` | Admin | Permanently delete user & block email in `BannedEmail` |
 | `/admin/users/:id/role` | `PATCH` | Admin | Update user role (`USER` or `ADMIN`) |
 | `/admin/banned-emails` | `GET` | Admin | List permanently banned email addresses |
+| `/admin/banned-emails/:id` | `DELETE` | Admin | Unban an email address so it can register again |
 
 ---
 
