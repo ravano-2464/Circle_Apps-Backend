@@ -11,7 +11,9 @@ const mockDb = vi.hoisted(() => ({
   },
   bannedEmail: {
     findMany: vi.fn(),
+    findUnique: vi.fn(),
     upsert: vi.fn(),
+    delete: vi.fn(),
   },
   $transaction: vi.fn(async (cb) => cb(mockDb)),
   blockedWord: {
@@ -225,6 +227,19 @@ describe("Admin User Suspend & Permanent Ban API Tests", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.role).toBe("ADMIN");
+  });
+
+  it("DELETE /admin/banned-emails/:id should unban an email", async () => {
+    mockDb.user.findUnique.mockResolvedValueOnce({ id: 3, role: "ADMIN", suspendedUntil: null });
+    mockDb.bannedEmail.findUnique.mockResolvedValueOnce({ id: 7, email: "bob@example.com" });
+    mockDb.bannedEmail.delete.mockResolvedValueOnce({ id: 7, email: "bob@example.com" });
+
+    const res = await request(app)
+      .delete("/admin/banned-emails/7")
+      .set("Authorization", `Bearer ${tokenAdmin}`);
+
+    expect(res.status).toBe(200);
+    expect(mockDb.bannedEmail.delete).toHaveBeenCalledWith({ where: { id: 7 } });
   });
 
   it("Suspended user token should be blocked with 403", async () => {

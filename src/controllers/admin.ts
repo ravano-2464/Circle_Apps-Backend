@@ -215,3 +215,20 @@ export const changeUserRole = async (req: Request, res: Response) => {
       .json({ status: false, message: err.message });
   }
 };
+
+export const removeBannedEmail = async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    const removed = await adminUserService.unbanEmail(id);
+    res.json({
+      status: true,
+      message: "Email unbanned",
+      data: removed,
+    });
+  } catch (error) {
+    const err = error as Error;
+    res
+      .status(getUserActionErrorStatus(err.message))
+      .json({ status: false, message: err.message });
+  }
+};

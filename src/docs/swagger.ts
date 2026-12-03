@@ -1047,6 +1047,15 @@ const options: swaggerJsdoc.Options = {
           responses: { 200: { description: "Banned emails list" } },
         },
       },
+      "/admin/banned-emails/{id}": {
+        delete: {
+          tags: ["Admin"],
+          summary: "Unban an email address so it can register again (Admin only)",
+          security: bearerSecurity,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { 200: { description: "Email unbanned" }, 404: { description: "Banned email not found" } },
+        },
+      },
 
       "/api/v1/health": {
         get: {

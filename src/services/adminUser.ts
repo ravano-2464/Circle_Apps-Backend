@@ -184,3 +184,17 @@ export const updateUserRole = async (
     },
   });
 };
+
+export const unbanEmail = async (bannedEmailId: number) => {
+  const existing = await db.bannedEmail.findUnique({
+    where: { id: bannedEmailId },
+  });
+
+  if (!existing) {
+    throw new Error("Banned email not found");
+  }
+
+  return db.bannedEmail.delete({
+    where: { id: bannedEmailId },
+  });
+};
