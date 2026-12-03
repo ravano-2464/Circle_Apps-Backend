@@ -1,3 +1,6 @@
+import fs from "fs";
+import os from "os";
+import path from "path";
 import multer from "multer";
 import { v2 as cloudinary } from "cloudinary";
 import { Request, Response, NextFunction } from "express";
@@ -5,24 +8,61 @@ import cloudinaryConfig from "../libs/cloudinary";
 
 cloudinaryConfig();
 
-const storage = multer.memoryStorage();
+const CHUNK_SIZE_BYTES = 6 * 1024 * 1024; // 6 MB chunks for large videos
 
-const uploadBufferToCloudinary = (
-  buffer: Buffer,
-  folder: string
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    cb(null, os.tmpdir());
+  },
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || "");
+    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    cb(null, `circle-upload-${uniqueSuffix}${ext}`);
+  },
+});
+
+const uploadFileToCloudinary = (
+  filePath: string,
+  folder: string,
+  isVideo: boolean
 ): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      { folder, resource_type: "auto" },
-      (error, result) => {
-        if (error || !result) {
-          return reject(error || new Error("Cloudinary upload failed"));
+  if (isVideo) {
+    return new Promise((resolve, reject) => {
+      cloudinary.uploader.upload_large(
+        filePath,
+        {
+          folder,
+          resource_type: "auto",
+          chunk_size: CHUNK_SIZE_BYTES,
+        },
+        (error, result) => {
+          if (error || !result) {
+            return reject(error || new Error("Cloudinary upload failed"));
+          }
+          resolve(result.secure_url);
         }
-        resolve(result.secure_url);
-      }
-    );
-    stream.end(buffer);
-  });
+      );
+    });
+  }
+
+  return cloudinary.uploader
+    .upload(filePath, {
+      folder,
+      resource_type: "auto",
+    })
+    .then((result) => result.secure_url);
+};
+
+const cleanupTempFiles = async (files?: {
+  [fieldName: string]: Express.Multer.File[];
+}) => {
+  if (!files) return;
+  const allFiles = Object.values(files).flat();
+  await Promise.all(
+    allFiles.map((file) =>
+      file.path ? fs.promises.unlink(file.path).catch(() => {}) : Promise.resolve()
+    )
+  );
 };
 
 const upload = multer({
@@ -82,15 +122,16 @@ const multerMiddleware = () => {
               }
             }
 
-            const mediaUrls = await Promise.all(
-              image.map(async (media) => {
-                const secureUrl = await uploadBufferToCloudinary(
-                  media.buffer,
-                  "Threads"
-                );
-                return { image: secureUrl };
-              })
-            );
+            // Upload sequentially to avoid memory & bandwidth spikes on multi-video posts
+            const mediaUrls: { image: string }[] = [];
+            for (const media of image) {
+              const secureUrl = await uploadFileToCloudinary(
+                media.path,
+                "Threads",
+                media.mimetype.startsWith("video/")
+              );
+              mediaUrls.push({ image: secureUrl });
+            }
             req.body.images = mediaUrls;
           }
 
@@ -103,9 +144,10 @@ const multerMiddleware = () => {
               });
             }
 
-            req.body.avatar = await uploadBufferToCloudinary(
-              avatar[0].buffer,
-              "Profiles"
+            req.body.avatar = await uploadFileToCloudinary(
+              avatar[0].path,
+              "Profiles",
+              false
             );
           }
 
@@ -118,9 +160,10 @@ const multerMiddleware = () => {
               });
             }
 
-            req.body.cover = await uploadBufferToCloudinary(
-              cover[0].buffer,
-              "Profiles"
+            req.body.cover = await uploadFileToCloudinary(
+              cover[0].path,
+              "Profiles",
+              false
             );
           }
         } catch (error) {
@@ -149,6 +192,8 @@ const multerMiddleware = () => {
             status: false,
             message: "Failed to upload media to Cloudinary",
           });
+        } finally {
+          await cleanupTempFiles(files);
         }
       }
 
