@@ -45,6 +45,7 @@ model User {
   mutesInitiated        UserMute[]     @relation("UserMuter")
   mutesReceived         UserMute[]     @relation("UserMuted")
   threadReports         ThreadReport[]
+  pushSubscriptions     PushSubscription[]
 }
 
 model Profile {
@@ -242,4 +243,17 @@ model BannedEmail {
   email     String   @unique
   reason    String?
   createdAt DateTime @default(now())
+}
+
+model PushSubscription {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

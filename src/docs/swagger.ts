@@ -788,6 +788,29 @@ const options: swaggerJsdoc.Options = {
           responses: { 200: { description: "Messages list" } },
         },
       },
+      "/push/vapid-public-key": {
+        get: {
+          tags: ["Notifications"],
+          summary: "Get VAPID public key for Web Push subscriptions",
+          responses: { 200: { description: "VAPID public key" } },
+        },
+      },
+      "/push/subscribe": {
+        post: {
+          tags: ["Notifications"],
+          summary: "Save a browser Web Push subscription",
+          security: bearerSecurity,
+          responses: { 201: { description: "Push subscription saved" }, 400: { description: "Invalid payload" } },
+        },
+      },
+      "/push/unsubscribe": {
+        delete: {
+          tags: ["Notifications"],
+          summary: "Remove a browser Web Push subscription",
+          security: bearerSecurity,
+          responses: { 200: { description: "Push subscription removed" }, 400: { description: "Endpoint required" } },
+        },
+      },
       "/messages": {
         post: {
           tags: ["Messages"],

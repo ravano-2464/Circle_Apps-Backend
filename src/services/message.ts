@@ -2,6 +2,7 @@ import db from "../db";
 import { isUserOnline } from "../libs/socket";
 import { isBlockedBetween } from "./moderation";
 import { validateCleanContent } from "./wordFilter";
+import { sendPushToUser } from "../libs/webPush";
 
 export const sendMessage = async (
   senderId: number,
@@ -34,7 +35,7 @@ export const sendMessage = async (
     throw new Error("Cannot send message to a blocked user");
   }
 
-  return await db.message.create({
+  const created = await db.message.create({
     data: {
       senderId,
       receiverId,
@@ -62,6 +63,16 @@ export const sendMessage = async (
       },
     },
   });
+
+  const senderName = created.sender?.fullname || created.sender?.username || "New message";
+  void sendPushToUser(receiverId, {
+    title: senderName,
+    body: trimmed || "Sent a media attachment",
+    url: `/messages/${senderId}`,
+    tag: `dm-${senderId}`,
+  });
+
+  return created;
 };
 
 export const markMessagesAsRead = async (userId: number, partnerId: number) => {

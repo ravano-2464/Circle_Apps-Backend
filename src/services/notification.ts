@@ -1,6 +1,7 @@
 import { NotificationType } from "@prisma/client";
 import db from "../db";
 import { getIO } from "../libs/socket";
+import { sendPushToUser } from "../libs/webPush";
 
 interface ICreateNotificationPayload {
   type: NotificationType;
@@ -52,6 +53,20 @@ export const createNotification = async ({
   if (io) {
     io.to(`user:${recipientId}`).emit("new_notification", notification);
   }
+
+  const actorName = notification.actor?.fullname || notification.actor?.username || "Someone";
+  const bodyByType: Record<NotificationType, string> = {
+    LIKE: `${actorName} liked your thread`,
+    REPLY: `${actorName} replied to your thread`,
+    FOLLOW: `${actorName} started following you`,
+    REPOST: `${actorName} reposted your thread`,
+  };
+  void sendPushToUser(recipientId, {
+    title: "Circle",
+    body: bodyByType[type],
+    url: threadId ? `/detail/${threadId}` : "/notifications",
+    tag: `notif-${type.toLowerCase()}-${notification.id}`,
+  });
 
   return notification;
 };
