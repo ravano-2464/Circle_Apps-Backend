@@ -111,8 +111,21 @@ export const getAdminUsers = async (req: Request, res: Response) => {
   try {
     const search =
       typeof req.query.search === "string" ? req.query.search : undefined;
-    const users = await adminUserService.listUsersForAdmin(search);
-    res.json({ status: true, message: "success", data: users });
+    const statusParam =
+      typeof req.query.status === "string" ? req.query.status : "all";
+    const status = (["all", "active", "suspended", "admin"].includes(statusParam)
+      ? statusParam
+      : "all") as adminUserService.AdminUserStatusFilter;
+    const page = Number(req.query.page) || 1;
+    const limit = Number(req.query.limit) || 10;
+
+    const result = await adminUserService.listUsersForAdmin({
+      search,
+      status,
+      page,
+      limit,
+    });
+    res.json({ status: true, message: "success", data: result });
   } catch (error) {
     const err = error as Error;
     res.status(500).json({ status: false, message: err.message });
@@ -124,10 +137,13 @@ export const suspendUserAccount = async (req: Request, res: Response) => {
     const adminId = Number(res.locals.user);
     const targetUserId = Number(req.params.id);
     const days = Number(req.body.days);
+    const reason =
+      typeof req.body?.reason === "string" ? req.body.reason : undefined;
     const updated = await adminUserService.suspendUser(
       adminId,
       targetUserId,
-      days
+      days,
+      reason
     );
     res.json({
       status: true,

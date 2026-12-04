@@ -6,6 +6,7 @@ const mockDb = vi.hoisted(() => ({
   user: {
     findUnique: vi.fn(),
     findMany: vi.fn(),
+    count: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
   },
@@ -255,6 +256,43 @@ describe("Admin User Suspend & Permanent Ban API Tests", () => {
 
     expect(res.status).toBe(403);
     expect(res.body.message).toMatch(/suspended/i);
+  });
+
+  it("GET /admin/users should filter by status and return pagination metadata", async () => {
+    mockDb.user.findUnique.mockResolvedValueOnce({ id: 3, role: "ADMIN", suspendedUntil: null });
+    mockDb.user.count.mockResolvedValueOnce(1);
+    mockDb.user.findMany.mockResolvedValueOnce([
+      { id: 1, username: "alice", fullname: "Alice", email: "a@test.com", role: "USER", suspendedUntil: null, suspendReason: null },
+    ]);
+
+    const res = await request(app)
+      .get("/admin/users?status=active&page=1&limit=10")
+      .set("Authorization", `Bearer ${tokenAdmin}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.items).toHaveLength(1);
+    expect(res.body.data.pagination).toEqual({
+      page: 1,
+      limit: 10,
+      total: 1,
+      totalPages: 1,
+    });
+  });
+
+  it("Suspended user with suspendReason should include reason in 403 message", async () => {
+    mockDb.user.findUnique.mockResolvedValueOnce({
+      id: 1,
+      role: "USER",
+      suspendedUntil: new Date(Date.now() + 86400000),
+      suspendReason: "Spamming links",
+    });
+
+    const res = await request(app)
+      .get("/admin/users")
+      .set("Authorization", `Bearer ${tokenUser}`);
+
+    expect(res.status).toBe(403);
+    expect(res.body.message).toContain("Spamming links");
   });
 });
 

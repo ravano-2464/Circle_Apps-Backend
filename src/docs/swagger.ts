@@ -988,7 +988,12 @@ const options: swaggerJsdoc.Options = {
           tags: ["Admin"],
           summary: "List users for moderation (Admin only)",
           security: bearerSecurity,
-          parameters: [{ name: "search", in: "query", schema: { type: "string" } }],
+          parameters: [
+            { name: "search", in: "query", schema: { type: "string" } },
+            { name: "status", in: "query", schema: { type: "string", enum: ["all", "active", "suspended", "admin"] } },
+            { name: "page", in: "query", schema: { type: "integer", default: 1 } },
+            { name: "limit", in: "query", schema: { type: "integer", default: 10 } },
+          ],
           responses: { 200: { description: "Users list" } },
         },
       },
@@ -1000,7 +1005,7 @@ const options: swaggerJsdoc.Options = {
           parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
           requestBody: {
             required: true,
-            content: { "application/json": { schema: { type: "object", properties: { days: { type: "integer", minimum: 1, maximum: 1825 } }, required: ["days"] } } },
+            content: { "application/json": { schema: { type: "object", properties: { days: { type: "integer", minimum: 1, maximum: 1825 }, reason: { type: "string" } }, required: ["days"] } } },
           },
           responses: { 200: { description: "User suspended" }, 400: { description: "Invalid input" }, 404: { description: "User not found" } },
         },

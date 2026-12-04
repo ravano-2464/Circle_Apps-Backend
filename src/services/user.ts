@@ -77,8 +77,11 @@ export const login = async (
   }
 
   if (user.suspendedUntil && user.suspendedUntil > new Date()) {
+    const reasonSuffix = user.suspendReason
+      ? ` (Reason: ${user.suspendReason})`
+      : "";
     throw new Error(
-      `Your account is suspended until ${user.suspendedUntil.toISOString()}`
+      `Your account is suspended until ${user.suspendedUntil.toISOString()}${reasonSuffix}`
     );
   }
 

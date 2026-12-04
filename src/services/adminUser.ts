@@ -1,34 +1,83 @@
+import { Prisma } from "@prisma/client";
 import db from "../db";
 
 const MAX_SUSPEND_DAYS = 1825; // 5 years
 
-export const listUsersForAdmin = async (search?: string) => {
-  const query = search?.trim();
-  return db.user.findMany({
-    where: query
-      ? {
-          OR: [
-            { username: { contains: query, mode: "insensitive" } },
-            { fullname: { contains: query, mode: "insensitive" } },
-            { email: { contains: query, mode: "insensitive" } },
-          ],
-        }
-      : undefined,
-    orderBy: [{ role: "asc" }, { id: "asc" }],
-    select: {
-      id: true,
-      username: true,
-      fullname: true,
-      email: true,
-      role: true,
-      suspendedUntil: true,
-      profile: {
-        select: {
-          avatar: true,
+export type AdminUserStatusFilter = "all" | "active" | "suspended" | "admin";
+
+export interface ListUsersOptions {
+  search?: string;
+  status?: AdminUserStatusFilter;
+  page?: number;
+  limit?: number;
+}
+
+export const listUsersForAdmin = async (options: ListUsersOptions = {}) => {
+  const query = options.search?.trim();
+  const status = options.status || "all";
+  const page = Math.max(1, Number(options.page) || 1);
+  const limit = Math.min(50, Math.max(1, Number(options.limit) || 10));
+  const now = new Date();
+
+  const conditions: Prisma.UserWhereInput[] = [];
+
+  if (query) {
+    conditions.push({
+      OR: [
+        { username: { contains: query, mode: "insensitive" } },
+        { fullname: { contains: query, mode: "insensitive" } },
+        { email: { contains: query, mode: "insensitive" } },
+      ],
+    });
+  }
+
+  if (status === "admin") {
+    conditions.push({ role: "ADMIN" });
+  } else if (status === "suspended") {
+    conditions.push({ suspendedUntil: { gt: now } });
+  } else if (status === "active") {
+    conditions.push({
+      role: "USER",
+      OR: [{ suspendedUntil: null }, { suspendedUntil: { lte: now } }],
+    });
+  }
+
+  const where: Prisma.UserWhereInput | undefined =
+    conditions.length > 0 ? { AND: conditions } : undefined;
+
+  const [total, items] = await Promise.all([
+    db.user.count({ where }),
+    db.user.findMany({
+      where,
+      orderBy: [{ role: "asc" }, { id: "asc" }],
+      skip: (page - 1) * limit,
+      take: limit,
+      select: {
+        id: true,
+        username: true,
+        fullname: true,
+        email: true,
+        role: true,
+        suspendedUntil: true,
+        suspendReason: true,
+        profile: {
+          select: {
+            avatar: true,
+          },
         },
       },
+    }),
+  ]);
+
+  return {
+    items,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
     },
-  });
+  };
 };
 
 const getManageableTargetUser = async (
@@ -59,7 +108,8 @@ const getManageableTargetUser = async (
 export const suspendUser = async (
   adminId: number,
   targetUserId: number,
-  days: number
+  days: number,
+  reason?: string
 ) => {
   if (!Number.isInteger(days) || days < 1 || days > MAX_SUSPEND_DAYS) {
     throw new Error(
@@ -70,10 +120,11 @@ export const suspendUser = async (
   await getManageableTargetUser(adminId, targetUserId, "suspend");
 
   const suspendedUntil = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+  const normalizedReason = reason?.trim() || null;
 
   return db.user.update({
     where: { id: targetUserId },
-    data: { suspendedUntil },
+    data: { suspendedUntil, suspendReason: normalizedReason },
     select: {
       id: true,
       username: true,
@@ -81,6 +132,7 @@ export const suspendUser = async (
       email: true,
       role: true,
       suspendedUntil: true,
+      suspendReason: true,
     },
   });
 };
@@ -97,7 +149,7 @@ export const unsuspendUser = async (targetUserId: number) => {
 
   return db.user.update({
     where: { id: targetUserId },
-    data: { suspendedUntil: null },
+    data: { suspendedUntil: null, suspendReason: null },
     select: {
       id: true,
       username: true,
@@ -105,6 +157,7 @@ export const unsuspendUser = async (targetUserId: number) => {
       email: true,
       role: true,
       suspendedUntil: true,
+      suspendReason: true,
     },
   });
 };
@@ -172,7 +225,7 @@ export const updateUserRole = async (
     where: { id: targetUserId },
     data: {
       role,
-      ...(role === "ADMIN" ? { suspendedUntil: null } : {}),
+      ...(role === "ADMIN" ? { suspendedUntil: null, suspendReason: null } : {}),
     },
     select: {
       id: true,
@@ -181,6 +234,7 @@ export const updateUserRole = async (
       email: true,
       role: true,
       suspendedUntil: true,
+      suspendReason: true,
     },
   });
 };

@@ -30,7 +30,7 @@ const authentication = async (
     if (typeof db?.user?.findUnique === "function" && !Number.isNaN(userId)) {
       const user = await db.user.findUnique({
         where: { id: userId },
-        select: { id: true, role: true, suspendedUntil: true },
+        select: { id: true, role: true, suspendedUntil: true, suspendReason: true },
       });
 
       if (user === null) {
@@ -40,9 +40,12 @@ const authentication = async (
       }
 
       if (user?.suspendedUntil && user.suspendedUntil > new Date()) {
+        const reasonSuffix = user.suspendReason
+          ? ` (Reason: ${user.suspendReason})`
+          : "";
         return res.status(403).json({
           status: false,
-          message: `Your account is suspended until ${user.suspendedUntil.toISOString()}`,
+          message: `Your account is suspended until ${user.suspendedUntil.toISOString()}${reasonSuffix}`,
         });
       }
 
