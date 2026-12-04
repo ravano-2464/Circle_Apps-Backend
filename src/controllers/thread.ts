@@ -253,8 +253,13 @@ export const searchThreads = async (req: Request, res: Response) => {
   try {
     const query = String(req.query.query || "");
     const mediaOnly = req.query.media === "true";
+    const videoOnly = req.query.video === "true";
 
-    const threads = await threadServices.searchThreads(query, mediaOnly);
+    const threads = await threadServices.searchThreads(
+      query,
+      mediaOnly,
+      videoOnly
+    );
 
     res.json({
       status: true,

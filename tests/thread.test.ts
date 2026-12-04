@@ -203,4 +203,26 @@ describe("Thread API Integration Tests", () => {
       expect(res.body.message).toBe("Quote thread posted");
     });
   });
+
+  describe("GET /search-threads", () => {
+    it("should filter video threads when video=true", async () => {
+      mockDb.thread.findMany.mockResolvedValueOnce([
+        { id: 88, content: "Video clip", image: [{ image: "https://res.cloudinary.com/demo/video/upload/v1/clip.mp4" }] },
+      ]);
+
+      const res = await request(app).get("/search-threads?video=true");
+
+      expect(res.status).toBe(200);
+      expect(res.body.data).toHaveLength(1);
+      expect(mockDb.thread.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            image: expect.objectContaining({
+              some: expect.objectContaining({ OR: expect.any(Array) }),
+            }),
+          }),
+        })
+      );
+    });
+  });
 });

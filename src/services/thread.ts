@@ -628,7 +628,11 @@ export const getFollowingThreads = async (
   };
 };
 
-export const searchThreads = async (query: string, mediaOnly = false) => {
+export const searchThreads = async (
+  query: string,
+  mediaOnly = false,
+  videoOnly = false
+) => {
   const trimmed = query.trim();
 
   return await db.thread.findMany({
@@ -642,7 +646,22 @@ export const searchThreads = async (query: string, mediaOnly = false) => {
             },
           }
         : {}),
-      ...(mediaOnly
+      ...(videoOnly
+        ? {
+            image: {
+              some: {
+                OR: [
+                  { image: { contains: "/video/upload/" } },
+                  { image: { endsWith: ".mp4", mode: "insensitive" } },
+                  { image: { endsWith: ".webm", mode: "insensitive" } },
+                  { image: { endsWith: ".mov", mode: "insensitive" } },
+                  { image: { endsWith: ".m4v", mode: "insensitive" } },
+                  { image: { endsWith: ".ogg", mode: "insensitive" } },
+                ],
+              },
+            },
+          }
+        : mediaOnly
         ? {
             image: {
               some: {},
