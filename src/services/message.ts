@@ -6,13 +6,17 @@ import { validateCleanContent } from "./wordFilter";
 export const sendMessage = async (
   senderId: number,
   receiverId: number,
-  content: string
+  content: string,
+  mediaUrl?: string
 ) => {
   const trimmed = (content || "").trim();
-  if (!trimmed) {
-    throw new Error("Message content is required");
+  const cleanMediaUrl = mediaUrl?.trim() || null;
+  if (!trimmed && !cleanMediaUrl) {
+    throw new Error("Message content or media is required");
   }
-  await validateCleanContent(trimmed);
+  if (trimmed) {
+    await validateCleanContent(trimmed);
+  }
   if (senderId === receiverId) {
     throw new Error("Cannot send message to yourself");
   }
@@ -35,6 +39,7 @@ export const sendMessage = async (
       senderId,
       receiverId,
       content: trimmed,
+      mediaUrl: cleanMediaUrl,
     },
     include: {
       sender: {
@@ -164,6 +169,7 @@ export const getConversationsList = async (userId: number) => {
       lastMessage: {
         id: number;
         content: string;
+        mediaUrl?: string | null;
         senderId: number;
         createdAt: Date;
       };
@@ -186,6 +192,7 @@ export const getConversationsList = async (userId: number) => {
         lastMessage: {
           id: msg.id,
           content: msg.content,
+          mediaUrl: msg.mediaUrl,
           senderId: msg.senderId,
           createdAt: msg.createdAt,
         },
@@ -200,4 +207,24 @@ export const getConversationsList = async (userId: number) => {
     conversations: Array.from(map.values()),
     totalUnread,
   };
+};
+
+export const deleteMessage = async (userId: number, messageId: number) => {
+  const message = await db.message.findUnique({
+    where: { id: messageId },
+  });
+
+  if (!message) {
+    throw new Error("Message not found");
+  }
+
+  if (message.senderId !== userId) {
+    throw new Error("You can only delete your own messages");
+  }
+
+  await db.message.delete({
+    where: { id: messageId },
+  });
+
+  return message;
 };

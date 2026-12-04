@@ -791,7 +791,7 @@ const options: swaggerJsdoc.Options = {
       "/messages": {
         post: {
           tags: ["Messages"],
-          summary: "Send a direct message",
+          summary: "Send a direct message (text and/or image/video attachment)",
           security: bearerSecurity,
           requestBody: {
             required: true,
@@ -799,9 +799,28 @@ const options: swaggerJsdoc.Options = {
               "application/json": {
                 schema: { $ref: "#/components/schemas/SendMessageBody" },
               },
+              "multipart/form-data": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    receiverId: { type: "integer" },
+                    content: { type: "string" },
+                    media: { type: "string", format: "binary" },
+                  },
+                },
+              },
             },
           },
-          responses: { 201: { description: "Message sent" } },
+          responses: { 200: { description: "Message sent" } },
+        },
+      },
+      "/messages/{messageId}": {
+        delete: {
+          tags: ["Messages"],
+          summary: "Unsend/delete your own direct message",
+          security: bearerSecurity,
+          parameters: [{ name: "messageId", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { 200: { description: "Message deleted" }, 403: { description: "Forbidden" }, 404: { description: "Message not found" } },
         },
       },
 

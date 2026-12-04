@@ -12,7 +12,9 @@ const mockDb = vi.hoisted(() => ({
   message: {
     create: vi.fn(),
     findMany: vi.fn(),
+    findUnique: vi.fn(),
     updateMany: vi.fn(),
+    delete: vi.fn(),
   },
 }));
 
@@ -117,6 +119,36 @@ describe("Direct Message (DM) API Integration Tests", () => {
         "receive_message",
         expect.objectContaining({ id: 55, content: "Halo Agus!" })
       );
+    });
+  });
+
+  describe("DELETE /messages/:messageId", () => {
+    it("should return 403 when trying to delete another user's message", async () => {
+      mockDb.user.findUnique.mockResolvedValueOnce({ id: 1, role: "USER", suspendedUntil: null });
+      mockDb.message.findUnique.mockResolvedValueOnce({ id: 99, senderId: 2, receiverId: 1 });
+
+      const res = await request(app)
+        .delete("/messages/99")
+        .set("Authorization", `Bearer ${tokenUser1}`);
+
+      expect(res.status).toBe(403);
+    });
+
+    it("should delete own message and emit message_deleted via Socket.io", async () => {
+      mockDb.user.findUnique.mockResolvedValueOnce({ id: 1, role: "USER", suspendedUntil: null });
+      mockDb.message.findUnique.mockResolvedValueOnce({ id: 55, senderId: 1, receiverId: 2 });
+      mockDb.message.delete.mockResolvedValueOnce({ id: 55 });
+
+      const res = await request(app)
+        .delete("/messages/55")
+        .set("Authorization", `Bearer ${tokenUser1}`);
+
+      expect(res.status).toBe(200);
+      expect(mockEmit).toHaveBeenCalledWith("message_deleted", {
+        messageId: 55,
+        senderId: 1,
+        receiverId: 2,
+      });
     });
   });
 

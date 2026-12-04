@@ -79,6 +79,10 @@ const upload = multer({
     name: "cover",
     maxCount: 1,
   },
+  {
+    name: "media",
+    maxCount: 1,
+  },
 ]);
 
 const validateFileMedia = (file: Express.Multer.File, allowVideo: boolean) => {
@@ -110,7 +114,7 @@ const multerMiddleware = () => {
 
       if (files) {
         try {
-          const { image, avatar, cover } = files;
+          const { image, avatar, cover, media } = files;
           if (image && image.length > 0) {
             for (const media of image) {
               const validationError = validateFileMedia(media, true);
@@ -164,6 +168,22 @@ const multerMiddleware = () => {
               cover[0].path,
               "Profiles",
               false
+            );
+          }
+
+          if (media && media.length > 0) {
+            const validationError = validateFileMedia(media[0], true);
+            if (validationError) {
+              return res.status(validationError.status).json({
+                status: false,
+                message: validationError.message,
+              });
+            }
+
+            req.body.mediaUrl = await uploadFileToCloudinary(
+              media[0].path,
+              "Messages",
+              media[0].mimetype.startsWith("video/")
             );
           }
         } catch (error) {

@@ -143,6 +143,7 @@ model Bookmark {
 model Message {
   id         Int      @id @default(autoincrement())
   content    String
+  mediaUrl   String?
   senderId   Int
   receiverId Int
   isRead     Boolean  @default(false)

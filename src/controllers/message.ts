@@ -55,12 +55,13 @@ export const sendMessage = async (req: Request, res: Response) => {
   try {
     const senderId = Number(res.locals.user);
     const receiverId = Number(req.body.receiverId);
-    const { content } = req.body;
+    const { content, mediaUrl } = req.body;
 
     const message = await messageService.sendMessage(
       senderId,
       receiverId,
-      content
+      content,
+      mediaUrl
     );
 
     const io = getIO();
@@ -84,6 +85,41 @@ export const sendMessage = async (req: Request, res: Response) => {
         ? 403
         : err.message.includes("required") || err.message.includes("yourself") || err.message.includes("restricted word")
         ? 400
+        : 500;
+    res.status(statusCode).json({ status: false, message: err.message });
+  }
+};
+
+export const deleteMessage = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const messageId = Number(req.params.messageId);
+
+    const deleted = await messageService.deleteMessage(userId, messageId);
+
+    const io = getIO();
+    if (io) {
+      const payload = {
+        messageId: deleted.id,
+        senderId: deleted.senderId,
+        receiverId: deleted.receiverId,
+      };
+      io.to(`user:${deleted.receiverId}`).emit("message_deleted", payload);
+      io.to(`user:${deleted.senderId}`).emit("message_deleted", payload);
+    }
+
+    res.json({
+      status: true,
+      message: "Message deleted",
+      data: { id: deleted.id },
+    });
+  } catch (error) {
+    const err = error as Error;
+    const statusCode =
+      err.message === "Message not found"
+        ? 404
+        : err.message.includes("only delete")
+        ? 403
         : 500;
     res.status(statusCode).json({ status: false, message: err.message });
   }
