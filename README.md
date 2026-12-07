@@ -53,9 +53,10 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
   - Thread **Poll / Voting** (`Poll`, `PollOption`, `PollVote`) with `POST /thread/poll/vote`.
   - **Open Graph Link Preview** (`GET /link-preview?url=...`) with 30m in-memory TTL cache and SSRF protection.
   - **Block / Mute User & Report Thread** (`/moderation/block`, `/moderation/mute`, `/moderation/blocked`, `/moderation/muted`, `/moderation/report`) with feed & DM enforcement.
-  - **Admin Panel, Word Filter & Account Moderation** (`/admin/*` protected by `requireAdmin`): manage `BlockedWord` rules (enforced across threads, poll options, DMs, and profile bio/fullname/username), dismiss or delete reported threads, suspend users (`1–1825` days), permanently ban users with `BannedEmail` registration blocking, and promote/demote `USER` ↔ `ADMIN` roles. Covered by automated unit & API tests in `tests/adminWordFilter.test.ts`.
-- 💬 **DM Read Receipts & Online/Last Seen Presence**
-  - Socket.IO `typing`, `stop_typing`, `mark_read`, `messages_read`, and `user_status` events backed by `Message.readAt` and `User.lastSeen`.
+  - **Admin Panel, Word Filter & Account Moderation** (`/admin/*` protected by `requireAdmin`): manage `BlockedWord` rules (enforced across threads, poll options, DMs, and profile bio/fullname/username), dismiss or delete reported threads, filter/paginate users (`status`, `page`, `limit`), suspend users (`1–1825` days with optional `suspendReason` shown on `403` responses), permanently ban/unban emails (`BannedEmail`), and promote/demote `USER` ↔ `ADMIN` roles. Covered by `tests/adminWordFilter.test.ts`.
+- 💬 **DM Media, Unsend, Read Receipts & Web Push Notifications**
+  - Direct Messages support **image/video attachments** (`Message.mediaUrl` via Cloudinary), **unsend/delete** (`DELETE /messages/:messageId` + `message_deleted` Socket.IO event), plus `typing`, `stop_typing`, `mark_read`, `messages_read`, and `user_status` events (`Message.readAt`, `User.lastSeen`).
+  - **Web Push Notifications** (`web-push` + VAPID `PushSubscription`) deliver background browser alerts for `LIKE`, `REPLY`, `FOLLOW`, `REPOST`, and new DMs even when tabs are closed (tested in `tests/pushNotification.test.ts`).
 - 🛡️ **Centralized Error Handling & Docker**
   - Global `notFoundHandler` (`404`) and `globalErrorHandler` (Multer `413`, invalid JSON `400`, production-safe `500`), plus `Dockerfile` and root `docker-compose.yml`.
 - 🗄️ **Database & ORM (`Prisma` + `PostgreSQL`)**
@@ -74,7 +75,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | **ORM & Database** | Prisma `5.22.0` + PostgreSQL (`pg 8.11.5`) |
 | **Auth & Security** | `jsonwebtoken 9.0.2`, `bcrypt 5.1.1`, `helmet 8.3.0`, `express-rate-limit 8.7.5`, `cors 2.8.5`, `joi 17.12.3` |
 | **Uploads & Storage** | `multer 1.4.5-lts.1`, `cloudinary 2.2.0` |
-| **Email & Utilities** | `nodemailer 6.9.16`, `date-fns 3.6.0`, `dotenv 16.4.5` |
+| **Email, Push & Utilities** | `nodemailer 6.9.16`, `web-push 3.6.7`, `date-fns 3.6.0`, `dotenv 16.4.5` |
 | **API Docs** | `swagger-jsdoc`, `swagger-ui-express`, `@types/swagger-jsdoc`, `@types/swagger-ui-express` (`GET /api-docs` & `GET /api-docs.json`) |
 | **Lint & Format** | `eslint`, `@typescript-eslint/*`, `prettier`, `eslint-config-prettier` |
 | **Testing** | `vitest 5.1.2`, `vite`, `supertest`, `@types/supertest` |
@@ -110,6 +111,11 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
    EMAIL_USER="your_email@gmail.com"
    EMAIL_PASSWORD="your_gmail_app_password"
    FRONTEND_URL="http://localhost:5173"
+
+   # Optional Web Push (auto-generated fallback if omitted)
+   VAPID_PUBLIC_KEY="your_vapid_public_key"
+   VAPID_PRIVATE_KEY="your_vapid_private_key"
+   VAPID_SUBJECT="mailto:admin@circleapp.local"
    ```
 
 4. **Run Prisma Migrations & Generate Prisma Client:**
@@ -141,7 +147,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `npm start` | `node dist/index.js` | Run compiled production server |
 | `npm run migrate` | `prisma migrate deploy` | Apply pending Prisma migrations |
 | `npm run postinstall` | `prisma generate` | Generate Prisma Client |
-| `npm test` | `vitest run` | Run automated unit & API integration tests (including `tests/adminWordFilter.test.ts`) |
+| `npm test` | `vitest run` | Run automated unit & API integration tests (including `adminWordFilter.test.ts` & `pushNotification.test.ts`) |
 | `npm run test:watch` | `vitest` | Run tests in watch mode |
 | `npm run lint` | `eslint . --ext .ts` | Check TypeScript code quality with ESLint |
 | `npm run lint:fix` | `eslint . --ext .ts --fix` | Auto-fix ESLint issues |
@@ -198,7 +204,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `/threads/following` | `GET` | Yes | Get paginated threads from followed users |
 | `/threads/trending` | `GET` | No | Get top trending `#hashtags` |
 | `/threads/hashtag/:tag` | `GET` | No | Get threads matching `#tag` |
-| `/search-threads` | `GET` | No | Search threads by text/hashtag (`?query=&media=true`) |
+| `/search-threads` | `GET` | No | Search threads by text/hashtag (`?query=&media=true&video=true`) |
 | `/thread/:id` | `GET` | No | Get thread by ID |
 | `/my-thread` | `GET` | Yes | Get current user's threads |
 | `/thread-user/:userId` | `GET` | No | Get threads by user ID |
@@ -230,7 +236,11 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `/notifications/read-all` | `PATCH` | Yes | Mark all notifications as read |
 | `/messages/conversations` | `GET` | Yes | Get DM conversation summaries & `totalUnread` |
 | `/messages/:partnerId` | `GET` | Yes | Get 1-on-1 chat history with a user |
-| `/messages` | `POST` | Yes | Send DM and emit real-time `receive_message` |
+| `/messages` | `POST` | Yes | Send DM (text and/or image/video `media`) and emit `receive_message` |
+| `/messages/:messageId` | `DELETE` | Yes | Unsend/delete own DM and emit real-time `message_deleted` |
+| `/push/vapid-public-key` | `GET` | No | Get VAPID public key for Web Push subscriptions |
+| `/push/subscribe` | `POST` | Yes | Save browser Web Push subscription |
+| `/push/unsubscribe` | `DELETE` | Yes | Remove browser Web Push subscription |
 
 ### Moderation
 | Endpoint | Method | Auth | Description |
@@ -252,8 +262,8 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `/admin/reports` | `GET` | Admin | List reported threads with reporter & author details |
 | `/admin/reports/:id` | `DELETE` | Admin | Dismiss/close a thread report |
 | `/admin/threads/:threadId` | `DELETE` | Admin | Delete a reported thread |
-| `/admin/users` | `GET` | Admin | List users for moderation (`?search=` filter) |
-| `/admin/users/:id/suspend` | `PATCH` | Admin | Suspend a user account (`days`: `1–1825`) |
+| `/admin/users` | `GET` | Admin | List users with `?search=`, `?status=` (`all\|active\|suspended\|admin`), & `?page=&limit=` |
+| `/admin/users/:id/suspend` | `PATCH` | Admin | Suspend a user account (`days`: `1–1825`, optional `reason`) |
 | `/admin/users/:id/unsuspend` | `PATCH` | Admin | Lift an active user suspension |
 | `/admin/users/:id/ban` | `DELETE` | Admin | Permanently delete user & block email in `BannedEmail` |
 | `/admin/users/:id/role` | `PATCH` | Admin | Update user role (`USER` or `ADMIN`) |
