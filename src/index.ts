@@ -1,3 +1,4 @@
+import "./polyfills";
 import http from "http";
 import * as dotenv from "dotenv";
 import pg from "pg";
