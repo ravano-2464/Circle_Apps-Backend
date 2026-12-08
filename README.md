@@ -37,7 +37,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
   - Authenticated WebSocket rooms (`user:${userId}`) for instant **Direct Messages** (`receive_message`), **Notifications** (`new_notification`), and **Follow/Followers** updates (`follow_updated`).
 
 - 📊 **Live Server Telemetry Dashboard (`GET /`), Health Check & Graceful Shutdown**
-  - Real-time Server-Sent Events (SSE) monitor displaying **Success (`2xx/3xx`)**, **Warning (`4xx`)**, and **Error (`5xx`)** request counts, latency, RAM/DB health, HTML5 Canvas **Live Traffic Timeline**, and **Status Distribution** donut chart.
+  - Real-time Server-Sent Events (SSE) monitor with **GSAP SVG Motion** (animated Circle SVG logo & pulsing SVG metric icons), displaying **Success (`2xx/3xx`)**, **Warning (`4xx`)**, and **Error (`5xx`)** request counts, latency, RAM/DB health, HTML5 Canvas **Live Traffic Timeline**, and **Status Distribution** donut chart.
   - `GET /api/v1/health` checks PostgreSQL connectivity (`prisma.$queryRaw`), latency, uptime, and memory usage (`200` / `503`), while `SIGTERM`/`SIGINT` handlers gracefully close Socket.IO, HTTP server, Prisma, and PostgreSQL pool.
 - 📚 **Interactive API Docs (`GET /api-docs` & `GET /api-docs.json`)**
   - Swagger / OpenAPI 3.0 interactive documentation powered by `swagger-jsdoc` and `swagger-ui-express` with JWT `BearerAuth` support.
@@ -68,7 +68,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 
 | Layer | Technology |
 |---|---|
-| **Runtime** | Node.js |
+| **Runtime** | Node.js (with `SlowBuffer` polyfill for Node 25+ compatibility) |
 | **Language** | TypeScript `5.5.3` |
 | **Framework** | Express `4.19.2` |
 | **Real-Time** | Socket.io `4.8.4` + Server-Sent Events (SSE) |

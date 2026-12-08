@@ -189,7 +189,15 @@ export const renderServerDashboardHtml = (): string => {
   <div class="container">
     <div class="header">
       <div class="title-group">
-        <h1><img src="${logoSrc}" alt="Circle" width="24" height="24" style="border-radius:6px;" />Circle App Backend &mdash; Live Server Telemetry</h1>
+        <h1>
+          <svg id="circleSvgLogo" width="30" height="30" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+            <circle id="svgOuterRing" cx="24" cy="24" r="20" stroke="#22c55e" stroke-width="3" stroke-linecap="round" stroke-dasharray="132" stroke-dashoffset="132" />
+            <path id="svgInnerArc" d="M32 15.5A11 11 0 1 0 32 32.5" stroke="#4ade80" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="82" stroke-dashoffset="82" />
+            <circle id="svgCoreDot" cx="24" cy="24" r="3.2" fill="#22c55e" />
+            <g id="svgOrbit"><circle cx="24" cy="4" r="2.8" fill="#86efac" /></g>
+          </svg>
+          Circle App Backend &mdash; Live Server Telemetry
+        </h1>
         <p id="sysInfo">Connecting to real-time stream...</p>
       </div>
       <div class="badges">
@@ -202,22 +210,22 @@ export const renderServerDashboardHtml = (): string => {
 
     <div class="grid">
       <div class="card">
-        <div class="card-label">Total Requests</div>
+        <div class="card-label"><svg class="gsap-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Total Requests</div>
         <div class="card-value" id="totalCount">0</div>
         <div class="card-sub">Avg latency: <span id="avgLatency">0</span> ms</div>
       </div>
       <div class="card">
-        <div class="card-label">Success (2xx / 3xx)</div>
+        <div class="card-label"><svg class="gsap-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Success (2xx / 3xx)</div>
         <div class="card-value success-text" id="successCount">0</div>
         <div class="card-sub" id="successPct">0% of traffic</div>
       </div>
       <div class="card">
-        <div class="card-label">Warning (4xx)</div>
+        <div class="card-label"><svg class="gsap-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Warning (4xx)</div>
         <div class="card-value warning-text" id="warningCount">0</div>
         <div class="card-sub" id="warningPct">0% of traffic</div>
       </div>
       <div class="card">
-        <div class="card-label">Error (5xx)</div>
+        <div class="card-label"><svg class="gsap-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>Error (5xx)</div>
         <div class="card-value error-text" id="errorCount">0</div>
         <div class="card-sub" id="errorPct">0% of traffic</div>
       </div>
@@ -277,7 +285,26 @@ export const renderServerDashboardHtml = (): string => {
     </div>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script>
+    if (window.gsap) {
+      window.gsap.to("#svgOuterRing", { strokeDashoffset: 0, duration: 1.1, ease: "power3.out" });
+      window.gsap.to("#svgInnerArc", { strokeDashoffset: 0, duration: 0.9, delay: 0.2, ease: "power2.out" });
+      window.gsap.to("#svgOrbit", { rotation: 360, duration: 8, repeat: -1, ease: "none", svgOrigin: "24 24" });
+      window.gsap.to("#svgCoreDot", { scale: 1.3, opacity: 0.7, duration: 1.4, repeat: -1, yoyo: true, ease: "sine.inOut", transformOrigin: "center center" });
+      window.gsap.from(".card", { y: 14, opacity: 0, stagger: 0.08, duration: 0.5, ease: "power2.out" });
+      document.querySelectorAll(".gsap-svg-icon").forEach(function (svg, idx) {
+        svg.querySelectorAll("path, circle, polyline, line").forEach(function (shape) {
+          if (typeof shape.getTotalLength === "function") {
+            var len = shape.getTotalLength();
+            if (len > 0 && isFinite(len)) {
+              window.gsap.fromTo(shape, { strokeDasharray: len, strokeDashoffset: len }, { strokeDashoffset: 0, duration: 0.75, delay: idx * 0.08, ease: "power2.out" });
+            }
+          }
+        });
+        window.gsap.to(svg, { scale: 1.12, duration: 1.6, delay: idx * 0.15, repeat: -1, yoyo: true, ease: "sine.inOut", transformOrigin: "center center" });
+      });
+    }
     let currentFilter = "all";
     let allLogs = [];
 
