@@ -91,7 +91,8 @@ export const renderServerDashboardHtml = (): string => {
       border-radius: 14px;
       padding: 18px 20px;
     }
-    .card-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+    .card-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .gsap-svg-icon { flex-shrink: 0; display: block; }
     .card-value { font-size: 30px; font-weight: 700; margin-top: 8px; }
     .card-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
     .success-text { color: var(--green); }
