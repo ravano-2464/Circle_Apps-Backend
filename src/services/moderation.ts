@@ -39,6 +39,17 @@ export const toggleBlockUser = async (blockerId: number, targetUserId: number) =
     },
   });
 
+  if (typeof db?.follow?.deleteMany === "function") {
+    await db.follow.deleteMany({
+      where: {
+        OR: [
+          { followerId: blockerId, followingId: targetUserId },
+          { followerId: targetUserId, followingId: blockerId },
+        ],
+      },
+    });
+  }
+
   return { blocked: true };
 };
 
@@ -137,6 +148,24 @@ export const getExcludedUserIds = async (userId?: number): Promise<number[]> => 
   for (const m of mutes) excluded.add(m.mutedId);
 
   return Array.from(excluded);
+};
+
+export const getBlockedUserIds = async (userId?: number): Promise<number[]> => {
+  if (!userId || typeof db?.userBlock?.findMany !== "function") return [];
+  const [blocks, blockedBy] = await Promise.all([
+    db.userBlock.findMany({
+      where: { blockerId: userId },
+      select: { blockedId: true },
+    }),
+    db.userBlock.findMany({
+      where: { blockedId: userId },
+      select: { blockerId: true },
+    }),
+  ]);
+  const ids = new Set<number>();
+  for (const b of blocks) ids.add(b.blockedId);
+  for (const b of blockedBy) ids.add(b.blockerId);
+  return Array.from(ids);
 };
 
 export const isBlockedBetween = async (

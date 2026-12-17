@@ -61,6 +61,7 @@ describe("Thread API Integration Tests", () => {
         total: 15,
         totalPages: 2,
         hasNextPage: true,
+        nextCursor: 2,
       });
     });
   });

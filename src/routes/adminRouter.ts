@@ -7,6 +7,7 @@ import {
   createBlockedWord,
   dismissReport,
   getAdminUsers,
+  getAuditLogs,
   getBannedEmails,
   getBlockedWords,
   getReports,
@@ -36,5 +37,7 @@ adminRouter.delete("/admin/users/:id/ban", banUserAccount);
 adminRouter.patch("/admin/users/:id/role", changeUserRole);
 adminRouter.get("/admin/banned-emails", getBannedEmails);
 adminRouter.delete("/admin/banned-emails/:id", removeBannedEmail);
+
+adminRouter.get("/admin/audit-logs", getAuditLogs);
 
 export default adminRouter;

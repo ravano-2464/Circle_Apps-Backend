@@ -529,7 +529,7 @@ export const renderServerDashboardHtml = (): string => {
       });
     });
 
-    const evtSource = new EventSource("/api/server-stats/stream");
+    const evtSource = new EventSource("/api/server-stats/stream" + window.location.search);
     evtSource.onopen = () => {
       document.getElementById("sseDot").className = "dot pulse";
       document.getElementById("sseLabel").textContent = "LIVE";

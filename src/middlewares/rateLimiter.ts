@@ -38,3 +38,14 @@ export const apiLimiter = rateLimit({
     message: "Too many requests. Please slow down.",
   },
 });
+
+export const linkPreviewLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    status: false,
+    message: "Too many link preview requests. Please slow down.",
+  },
+});

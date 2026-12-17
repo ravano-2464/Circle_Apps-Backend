@@ -9,6 +9,9 @@ import router from "./routes";
 import { swaggerSpec } from "./docs/swagger";
 import { apiLimiter } from "./middlewares/rateLimiter";
 import { globalErrorHandler, notFoundHandler } from "./middlewares/errorHandler";
+import authentication from "./middlewares/authentication";
+import { requireAdmin } from "./middlewares/adminAuth";
+import { requireTelemetryAccess } from "./middlewares/telemetryAuth";
 import {
   getServerSnapshot,
   monitorEmitter,
@@ -29,6 +32,10 @@ export const createApp = () => {
   app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
   app.get("/", (_req, res) => {
+    res.status(200).json({ status: "ok", service: "Circle App Backend" });
+  });
+
+  app.get("/admin/telemetry", requireTelemetryAccess, (_req, res) => {
     res.type("html").send(renderServerDashboardHtml());
   });
 
@@ -75,12 +82,12 @@ export const createApp = () => {
     }
   });
 
-  app.get("/api/server-stats", async (_req, res) => {
+  app.get("/api/server-stats", requireTelemetryAccess, async (_req, res) => {
     const snapshot = await getServerSnapshot();
     res.json(snapshot);
   });
 
-  app.get("/api/server-stats/stream", async (req, res) => {
+  app.get("/api/server-stats/stream", requireTelemetryAccess, async (req, res) => {
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
@@ -109,12 +116,18 @@ export const createApp = () => {
     });
   });
 
-  app.get("/api-docs.json", (_req, res) => {
+  const docsGuards =
+    process.env.NODE_ENV === "production"
+      ? [authentication, requireAdmin]
+      : [];
+
+  app.get("/api-docs.json", ...docsGuards, (_req, res) => {
     res.json(swaggerSpec);
   });
 
   app.use(
     "/api-docs",
+    ...docsGuards,
     swaggerUi.serve,
     swaggerUi.setup(swaggerSpec, {
       customSiteTitle: "Circle Apps API Docs",

@@ -1,4 +1,5 @@
 import db from "../db";
+import { destroyCloudinaryUrls } from "../middlewares/uploads";
 import { createNotification } from "./notification";
 import { IThread } from "../types/app";
 import { parsePollInput, pollInclude } from "./poll";
@@ -11,19 +12,22 @@ export interface IPaginationMeta {
   total: number;
   totalPages: number;
   hasNextPage: boolean;
+  nextCursor?: number | null;
 }
 
 export const getThreads = async (
   page?: number,
   limit?: number,
-  viewerId?: number
+  viewerId?: number,
+  cursor?: number
 ) => {
   const excludedIds = await getExcludedUserIds(viewerId);
   const whereClause =
     excludedIds.length > 0
       ? { threadId: null, userId: { notIn: excludedIds } }
       : { threadId: null };
-  const shouldPaginate = page !== undefined || limit !== undefined;
+  const useCursor = cursor !== undefined && Number.isInteger(cursor) && cursor > 0;
+  const shouldPaginate = useCursor || page !== undefined || limit !== undefined;
   const currentPage = Math.max(1, page || 1);
   const currentLimit = Math.min(50, Math.max(1, limit || 10));
 
@@ -33,7 +37,13 @@ export const getThreads = async (
       orderBy: {
         id: "desc",
       },
-      ...(shouldPaginate
+      ...(useCursor
+        ? {
+            cursor: { id: cursor },
+            skip: 1,
+            take: currentLimit,
+          }
+        : shouldPaginate
         ? {
             skip: (currentPage - 1) * currentLimit,
             take: currentLimit,
@@ -105,7 +115,12 @@ export const getThreads = async (
       limit: effectiveLimit,
       total,
       totalPages,
-      hasNextPage: shouldPaginate ? currentPage * currentLimit < total : false,
+      hasNextPage: useCursor
+        ? threads.length === currentLimit
+        : shouldPaginate
+        ? currentPage * currentLimit < total
+        : false,
+      nextCursor: threads.length > 0 ? threads[threads.length - 1].id : null,
     } satisfies IPaginationMeta,
   };
 };
@@ -283,6 +298,9 @@ export const createThread = async (
     await db.threadImage.createMany({
       data: payload.images.map((image) => ({
         image: image.image,
+        mediaType: /\.(mp4|webm|mov|m4v|ogg)(\?|$)|\/video\/upload\//i.test(image.image)
+          ? "VIDEO"
+          : "IMAGE",
         threadId: thread.id,
       })),
     });
@@ -296,6 +314,11 @@ export const deleteThread = async (idThread: number, userId: number) => {
     where: {
       id: idThread,
     },
+    include: {
+      image: {
+        select: { image: true },
+      },
+    },
   });
 
   if (!existedThread) {
@@ -305,6 +328,8 @@ export const deleteThread = async (idThread: number, userId: number) => {
   if (existedThread.userId !== userId) {
     throw new Error("You don't have permission to delete this thread");
   }
+
+  const mediaUrls = (existedThread.image || []).map((img) => img.image);
 
   await db.thread.delete({
     where: {
@@ -317,6 +342,10 @@ export const deleteThread = async (idThread: number, userId: number) => {
       threadId: idThread,
     },
   });
+
+  if (mediaUrls.length > 0) {
+    await destroyCloudinaryUrls(mediaUrls);
+  }
 
   return true;
 };

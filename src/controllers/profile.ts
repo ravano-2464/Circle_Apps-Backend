@@ -1,10 +1,19 @@
 import { Request, Response } from "express";
 import * as profileServices from "../services/profile";
+import { validateCleanContent } from "../services/wordFilter";
+import {
+  cleanupRequestTempFiles,
+  rollbackCloudinaryAssets,
+  uploadValidatedMediaToCloudinary,
+} from "../middlewares/uploads";
 
 export const updateProfile = async (req: Request, res: Response) => {
   try {
     const userId = res.locals.user;
     const { body } = req;
+
+    await validateCleanContent([body.bio, body.fullname, body.username]);
+    await uploadValidatedMediaToCloudinary(req, res);
 
     const updated = await profileServices.updateProfile(userId, body);
     res.json({
@@ -13,6 +22,7 @@ export const updateProfile = async (req: Request, res: Response) => {
       data: updated,
     });
   } catch (error) {
+    await rollbackCloudinaryAssets(res);
     const err = error as unknown as Error;
     console.log(err);
 
@@ -21,6 +31,8 @@ export const updateProfile = async (req: Request, res: Response) => {
       status: false,
       message: err.message,
     });
+  } finally {
+    await cleanupRequestTempFiles(req);
   }
 };
 

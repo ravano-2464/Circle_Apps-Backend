@@ -1,5 +1,6 @@
 import db from "../db";
 import { createNotification } from "./notification";
+import { isBlockedBetween } from "./moderation";
 
 export const follow = async (followerId: number, followingId: number) => {
   const existingFollow = await db.follow.findFirst({
@@ -18,6 +19,13 @@ export const follow = async (followerId: number, followingId: number) => {
     })
 
     return "Unfollowing successful"
+  }
+
+  if (typeof db?.userBlock?.findFirst === "function") {
+    const blocked = await isBlockedBetween(followerId, followingId);
+    if (blocked) {
+      throw new Error("Cannot follow a blocked user");
+    }
   }
 
   await db.follow.create({

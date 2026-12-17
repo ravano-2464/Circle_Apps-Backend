@@ -1,5 +1,7 @@
 import { Prisma } from "@prisma/client";
 import db from "../db";
+import { disconnectUserSockets } from "../libs/socket";
+import { recordAdminAction } from "./auditLog";
 
 const MAX_SUSPEND_DAYS = 1825; // 5 years
 
@@ -19,7 +21,7 @@ export const listUsersForAdmin = async (options: ListUsersOptions = {}) => {
   const limit = Math.min(50, Math.max(1, Number(options.limit) || 10));
   const now = new Date();
 
-  const conditions: Prisma.UserWhereInput[] = [];
+  const conditions: Prisma.UserWhereInput[] = [{ status: "ACTIVE" }];
 
   if (query) {
     conditions.push({
@@ -122,9 +124,13 @@ export const suspendUser = async (
   const suspendedUntil = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
   const normalizedReason = reason?.trim() || null;
 
-  return db.user.update({
+  const updated = await db.user.update({
     where: { id: targetUserId },
-    data: { suspendedUntil, suspendReason: normalizedReason },
+    data: {
+      suspendedUntil,
+      suspendReason: normalizedReason,
+      tokenVersion: { increment: 1 },
+    },
     select: {
       id: true,
       username: true,
@@ -135,9 +141,19 @@ export const suspendUser = async (
       suspendReason: true,
     },
   });
+  disconnectUserSockets(targetUserId);
+  await recordAdminAction({
+    actorId: adminId,
+    targetType: "USER",
+    targetId: targetUserId,
+    action: "USER_SUSPEND",
+    reason: normalizedReason,
+    metadata: { days, suspendedUntil: suspendedUntil.toISOString() },
+  });
+  return updated;
 };
 
-export const unsuspendUser = async (targetUserId: number) => {
+export const unsuspendUser = async (targetUserId: number, adminId?: number) => {
   const target = await db.user.findUnique({
     where: { id: targetUserId },
     select: { id: true },
@@ -147,7 +163,7 @@ export const unsuspendUser = async (targetUserId: number) => {
     throw new Error("User not found");
   }
 
-  return db.user.update({
+  const updated = await db.user.update({
     where: { id: targetUserId },
     data: { suspendedUntil: null, suspendReason: null },
     select: {
@@ -160,6 +176,15 @@ export const unsuspendUser = async (targetUserId: number) => {
       suspendReason: true,
     },
   });
+  if (adminId) {
+    await recordAdminAction({
+      actorId: adminId,
+      targetType: "USER",
+      targetId: targetUserId,
+      action: "USER_UNSUSPEND",
+    });
+  }
+  return updated;
 };
 
 export const banUserPermanently = async (
@@ -181,9 +206,45 @@ export const banUserPermanently = async (
       },
     });
 
-    await tx.user.delete({
+    await tx.user.update({
       where: { id: targetUserId },
+      data: {
+        status: "BANNED",
+        bannedAt: new Date(),
+        tokenVersion: { increment: 1 },
+        password: "[BANNED]",
+        fullname: "Banned User",
+        username: `banned_${targetUserId}_${Date.now()}`,
+        email: `banned_${targetUserId}_${Date.now()}@banned.local`,
+        suspendedUntil: null,
+        suspendReason: normalizedReason,
+        resetTokenHash: null,
+        resetTokenExpiresAt: null,
+      },
     });
+
+    if (typeof tx.profile?.updateMany === "function") {
+      await tx.profile.updateMany({
+        where: { userId: targetUserId },
+        data: { bio: null, avatar: null, cover: null },
+      });
+    }
+
+    if (typeof tx.pushSubscription?.deleteMany === "function") {
+      await tx.pushSubscription.deleteMany({
+        where: { userId: targetUserId },
+      });
+    }
+  });
+
+  disconnectUserSockets(targetUserId);
+  await recordAdminAction({
+    actorId: adminId,
+    targetType: "USER",
+    targetId: targetUserId,
+    action: "USER_BAN",
+    reason: normalizedReason,
+    metadata: { originalUsername: target.username, bannedEmail: normalizedEmail },
   });
 
   return {
@@ -214,14 +275,23 @@ export const updateUserRole = async (
 
   const target = await db.user.findUnique({
     where: { id: targetUserId },
-    select: { id: true },
+    select: { id: true, role: true },
   });
 
   if (!target) {
     throw new Error("User not found");
   }
 
-  return db.user.update({
+  if (target.role === "ADMIN" && role === "USER") {
+    const activeAdminCount = await db.user.count({
+      where: { role: "ADMIN", status: "ACTIVE" },
+    });
+    if (activeAdminCount <= 1) {
+      throw new Error("Cannot demote the last active admin");
+    }
+  }
+
+  const updated = await db.user.update({
     where: { id: targetUserId },
     data: {
       role,
@@ -237,9 +307,17 @@ export const updateUserRole = async (
       suspendReason: true,
     },
   });
+  await recordAdminAction({
+    actorId: adminId,
+    targetType: "USER",
+    targetId: targetUserId,
+    action: "USER_ROLE_CHANGE",
+    metadata: { fromRole: target.role, toRole: role },
+  });
+  return updated;
 };
 
-export const unbanEmail = async (bannedEmailId: number) => {
+export const unbanEmail = async (bannedEmailId: number, adminId?: number) => {
   const existing = await db.bannedEmail.findUnique({
     where: { id: bannedEmailId },
   });
@@ -248,7 +326,17 @@ export const unbanEmail = async (bannedEmailId: number) => {
     throw new Error("Banned email not found");
   }
 
-  return db.bannedEmail.delete({
+  const deleted = await db.bannedEmail.delete({
     where: { id: bannedEmailId },
   });
+  if (adminId) {
+    await recordAdminAction({
+      actorId: adminId,
+      targetType: "BANNED_EMAIL",
+      targetId: bannedEmailId,
+      action: "EMAIL_UNBAN",
+      metadata: { email: existing.email },
+    });
+  }
+  return deleted;
 };

@@ -193,12 +193,12 @@ describe("Admin User Suspend & Permanent Ban API Tests", () => {
     expect(res.status).toBe(400);
   });
 
-  it("DELETE /admin/users/:id/ban should record BannedEmail and delete user", async () => {
+  it("DELETE /admin/users/:id/ban should record BannedEmail and soft-ban user", async () => {
     mockDb.user.findUnique
       .mockResolvedValueOnce({ id: 3, role: "ADMIN", suspendedUntil: null })
       .mockResolvedValueOnce({ id: 2, username: "bob", email: "Bob@Example.com", role: "USER" });
     mockDb.bannedEmail.upsert.mockResolvedValueOnce({ id: 1, email: "bob@example.com" });
-    mockDb.user.delete.mockResolvedValueOnce({ id: 2 });
+    mockDb.user.update.mockResolvedValueOnce({ id: 2, status: "BANNED" });
 
     const res = await request(app)
       .delete("/admin/users/2/ban")
@@ -207,7 +207,12 @@ describe("Admin User Suspend & Permanent Ban API Tests", () => {
 
     expect(res.status).toBe(200);
     expect(mockDb.bannedEmail.upsert).toHaveBeenCalled();
-    expect(mockDb.user.delete).toHaveBeenCalledWith({ where: { id: 2 } });
+    expect(mockDb.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 2 },
+        data: expect.objectContaining({ status: "BANNED" }),
+      })
+    );
   });
 
   it("PATCH /admin/users/:id/role should promote USER to ADMIN", async () => {

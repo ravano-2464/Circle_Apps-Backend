@@ -61,51 +61,65 @@ export const voteOnPoll = async (
     throw new Error("pollId and optionId are required");
   }
 
-  const poll = await db.poll.findUnique({
-    where: { id: pollId },
-    include: {
-      options: {
-        select: { id: true },
+  const runVote = async (tx: typeof db) => {
+    const poll = await tx.poll.findUnique({
+      where: { id: pollId },
+      include: {
+        options: {
+          select: { id: true },
+        },
       },
-    },
-  });
+    });
 
-  if (!poll) {
-    throw new Error("Poll not found");
-  }
+    if (!poll) {
+      throw new Error("Poll not found");
+    }
 
-  if (new Date() > poll.expiresAt) {
-    throw new Error("Poll has ended");
-  }
+    if (new Date() >= poll.expiresAt) {
+      throw new Error("Poll has ended");
+    }
 
-  const validOption = poll.options.some((opt) => opt.id === optionId);
-  if (!validOption) {
-    throw new Error("Invalid poll option");
-  }
+    const validOption = poll.options.some((opt) => opt.id === optionId);
+    if (!validOption) {
+      throw new Error("Invalid poll option");
+    }
 
-  const existingVote = await db.pollVote.findUnique({
-    where: {
-      pollId_userId: {
-        pollId,
-        userId,
+    const existingVote = await tx.pollVote.findUnique({
+      where: {
+        pollId_userId: {
+          pollId,
+          userId,
+        },
       },
-    },
-  });
+    });
 
-  if (existingVote) {
-    throw new Error("You have already voted on this poll");
+    if (existingVote) {
+      throw new Error("You have already voted on this poll");
+    }
+
+    try {
+      await tx.pollVote.create({
+        data: {
+          pollId,
+          optionId,
+          userId,
+        },
+      });
+    } catch (err) {
+      if ((err as { code?: string })?.code === "P2002") {
+        throw new Error("You have already voted on this poll");
+      }
+      throw err;
+    }
+
+    return await tx.poll.findUnique({
+      where: { id: pollId },
+      include: pollInclude,
+    });
+  };
+
+  if (typeof db.$transaction === "function") {
+    return await db.$transaction(async (tx) => runVote(tx as unknown as typeof db));
   }
-
-  await db.pollVote.create({
-    data: {
-      pollId,
-      optionId,
-      userId,
-    },
-  });
-
-  return await db.poll.findUnique({
-    where: { id: pollId },
-    include: pollInclude,
-  });
+  return await runVote(db);
 };

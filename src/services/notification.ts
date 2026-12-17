@@ -2,6 +2,7 @@ import { NotificationType } from "@prisma/client";
 import db from "../db";
 import { getIO } from "../libs/socket";
 import { sendPushToUser } from "../libs/webPush";
+import { isBlockedBetween } from "./moderation";
 
 interface ICreateNotificationPayload {
   type: NotificationType;
@@ -18,6 +19,13 @@ export const createNotification = async ({
 }: ICreateNotificationPayload) => {
   if (recipientId === actorId) {
     return null;
+  }
+
+  if (typeof db?.userBlock?.findFirst === "function") {
+    const blocked = await isBlockedBetween(recipientId, actorId);
+    if (blocked) {
+      return null;
+    }
   }
 
   const notification = await db.notification.create({

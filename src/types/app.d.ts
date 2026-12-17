@@ -7,6 +7,7 @@ export interface IRegister {
 
 export type AuthMiddlewareData = {
   id: string;
+  tokenVersion?: number;
 };
 
 export interface IProfile {

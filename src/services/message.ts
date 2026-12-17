@@ -1,18 +1,18 @@
 import db from "../db";
+import { destroyCloudinaryUrls } from "../middlewares/uploads";
 import { isUserOnline } from "../libs/socket";
 import { isBlockedBetween } from "./moderation";
 import { validateCleanContent } from "./wordFilter";
 import { sendPushToUser } from "../libs/webPush";
 
-export const sendMessage = async (
+export const validateMessageRequest = async (
   senderId: number,
   receiverId: number,
   content: string,
-  mediaUrl?: string
+  hasMedia: boolean
 ) => {
   const trimmed = (content || "").trim();
-  const cleanMediaUrl = mediaUrl?.trim() || null;
-  if (!trimmed && !cleanMediaUrl) {
+  if (!trimmed && !hasMedia) {
     throw new Error("Message content or media is required");
   }
   if (trimmed) {
@@ -34,6 +34,56 @@ export const sendMessage = async (
   if (blocked) {
     throw new Error("Cannot send message to a blocked user");
   }
+  return trimmed;
+};
+
+export const sendMessage = async (
+  senderId: number,
+  receiverId: number,
+  content: string,
+  mediaUrl?: string,
+  skipValidation = false,
+  clientMessageId?: string
+) => {
+  const cleanMediaUrl = mediaUrl?.trim() || null;
+  const cleanClientMsgId = clientMessageId?.trim() || null;
+  const trimmed = skipValidation
+    ? (content || "").trim()
+    : await validateMessageRequest(
+        senderId,
+        receiverId,
+        content,
+        Boolean(cleanMediaUrl)
+      );
+
+  if (cleanClientMsgId && typeof db?.message?.findFirst === "function") {
+    const existing = await db.message.findFirst({
+      where: { senderId, clientMessageId: cleanClientMsgId },
+      include: {
+        sender: {
+          select: {
+            id: true,
+            username: true,
+            fullname: true,
+            lastSeen: true,
+            profile: { select: { avatar: true } },
+          },
+        },
+        receiver: {
+          select: {
+            id: true,
+            username: true,
+            fullname: true,
+            lastSeen: true,
+            profile: { select: { avatar: true } },
+          },
+        },
+      },
+    });
+    if (existing) {
+      return existing;
+    }
+  }
 
   const created = await db.message.create({
     data: {
@@ -41,6 +91,7 @@ export const sendMessage = async (
       receiverId,
       content: trimmed,
       mediaUrl: cleanMediaUrl,
+      ...(cleanClientMsgId ? { clientMessageId: cleanClientMsgId } : {}),
     },
     include: {
       sender: {
@@ -95,8 +146,15 @@ export const markMessagesAsRead = async (userId: number, partnerId: number) => {
   };
 };
 
-export const getConversation = async (userId: number, partnerId: number) => {
+export const getConversation = async (
+  userId: number,
+  partnerId: number,
+  cursor?: number,
+  limit?: number
+) => {
   const { readAt } = await markMessagesAsRead(userId, partnerId);
+  const useCursor = cursor !== undefined && Number.isInteger(cursor) && cursor > 0;
+  const takeCount = limit ? Math.min(100, Math.max(1, limit)) : undefined;
 
   const [partner, messages] = await Promise.all([
     db.user.findUnique({
@@ -118,6 +176,15 @@ export const getConversation = async (userId: number, partnerId: number) => {
       orderBy: {
         createdAt: "asc",
       },
+      ...(useCursor
+        ? {
+            cursor: { id: cursor },
+            skip: 1,
+            take: takeCount ?? 50,
+          }
+        : takeCount
+        ? { take: takeCount }
+        : {}),
       include: {
         sender: {
           select: {
@@ -135,7 +202,8 @@ export const getConversation = async (userId: number, partnerId: number) => {
     ? { ...partner, isOnline: isUserOnline(partner.id) }
     : null;
 
-  return { partner: partnerWithStatus, messages, readAt };
+  const nextCursor = messages.length > 0 ? messages[messages.length - 1].id : null;
+  return { partner: partnerWithStatus, messages, readAt, nextCursor };
 };
 
 export const getConversationsList = async (userId: number) => {
@@ -236,6 +304,10 @@ export const deleteMessage = async (userId: number, messageId: number) => {
   await db.message.delete({
     where: { id: messageId },
   });
+
+  if (message.mediaUrl) {
+    await destroyCloudinaryUrls([message.mediaUrl]);
+  }
 
   return message;
 };

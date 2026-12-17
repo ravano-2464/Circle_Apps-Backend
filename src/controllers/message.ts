@@ -1,6 +1,11 @@
 import { Request, Response } from "express";
 import * as messageService from "../services/message";
 import { getIO } from "../libs/socket";
+import {
+  cleanupRequestTempFiles,
+  rollbackCloudinaryAssets,
+  uploadValidatedMediaToCloudinary,
+} from "../middlewares/uploads";
 
 export const getConversations = async (req: Request, res: Response) => {
   try {
@@ -24,8 +29,10 @@ export const getMessagesWithUser = async (req: Request, res: Response) => {
   try {
     const userId = Number(res.locals.user);
     const partnerId = Number(req.params.partnerId);
+    const cursor = req.query.cursor ? Number(req.query.cursor) : undefined;
+    const limit = req.query.limit ? Number(req.query.limit) : undefined;
 
-    const data = await messageService.getConversation(userId, partnerId);
+    const data = await messageService.getConversation(userId, partnerId, cursor, limit);
 
     if (data.readAt) {
       const io = getIO();
@@ -43,6 +50,7 @@ export const getMessagesWithUser = async (req: Request, res: Response) => {
       message: "success",
       partner: data.partner,
       data: data.messages,
+      nextCursor: data.nextCursor,
     });
   } catch (error) {
     const err = error as Error;
@@ -55,13 +63,21 @@ export const sendMessage = async (req: Request, res: Response) => {
   try {
     const senderId = Number(res.locals.user);
     const receiverId = Number(req.body.receiverId);
-    const { content, mediaUrl } = req.body;
+    const { content } = req.body;
+    const files = req.files as { [fieldName: string]: Express.Multer.File[] } | undefined;
+    const hasMedia = Boolean((files?.media && files.media.length > 0) || req.body.mediaUrl);
+
+    // Validate block status, recipient, and word filter BEFORE uploading to Cloudinary
+    await messageService.validateMessageRequest(senderId, receiverId, content, hasMedia);
+    await uploadValidatedMediaToCloudinary(req, res);
 
     const message = await messageService.sendMessage(
       senderId,
       receiverId,
       content,
-      mediaUrl
+      req.body.mediaUrl,
+      true,
+      req.body.clientMessageId
     );
 
     const io = getIO();
@@ -76,6 +92,7 @@ export const sendMessage = async (req: Request, res: Response) => {
       data: message,
     });
   } catch (error) {
+    await rollbackCloudinaryAssets(res);
     const err = error as Error;
     console.log(err);
     const statusCode =
@@ -87,6 +104,8 @@ export const sendMessage = async (req: Request, res: Response) => {
         ? 400
         : 500;
     res.status(statusCode).json({ status: false, message: err.message });
+  } finally {
+    await cleanupRequestTempFiles(req);
   }
 };
 

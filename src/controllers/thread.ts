@@ -1,6 +1,12 @@
 import { Request, Response } from "express";
 import * as threadServices from "../services/thread";
-import { voteOnPoll } from "../services/poll";
+import { parsePollInput, voteOnPoll } from "../services/poll";
+import { validateCleanContent } from "../services/wordFilter";
+import {
+  cleanupRequestTempFiles,
+  rollbackCloudinaryAssets,
+  uploadValidatedMediaToCloudinary,
+} from "../middlewares/uploads";
 import jwt from "jsonwebtoken";
 import { getJwtSecret } from "../utils/jwtUtils";
 // const { formatDistanceToNow } = require('date-fns');
@@ -9,6 +15,7 @@ export const getThreads = async (req: Request, res: Response) => {
   try {
     const page = req.query.page ? Number(req.query.page) : undefined;
     const limit = req.query.limit ? Number(req.query.limit) : undefined;
+    const cursor = req.query.cursor ? Number(req.query.cursor) : undefined;
 
     let viewerId: number | undefined;
     const authHeader = req.headers.authorization;
@@ -24,7 +31,8 @@ export const getThreads = async (req: Request, res: Response) => {
     const { threads, pagination } = await threadServices.getThreads(
       page,
       limit,
-      viewerId
+      viewerId,
+      cursor
     );
 
     res.json({
@@ -113,6 +121,31 @@ export const createThread = async (req: Request, res: Response) => {
     const { body } = req;
     body.userId = res.locals.user;
 
+    // Normalize JSON-encoded images array if sent via Direct-to-Cloudinary upload
+    if (typeof body.images === "string") {
+      try {
+        body.images = JSON.parse(body.images);
+      } catch {
+        return res.status(400).json({ status: false, message: "Invalid images payload" });
+      }
+    }
+
+    // Run word filter & content validation BEFORE uploading files to Cloudinary
+    const pollData = parsePollInput(body.pollOptions, body.pollDurationHours);
+    await validateCleanContent([body.content, ...(pollData?.options ?? [])]);
+
+    const files = req.files as { [fieldName: string]: Express.Multer.File[] } | undefined;
+    const hasPendingMedia = Boolean(files?.image && files.image.length > 0);
+    const hasDirectMedia = Array.isArray(body.images) && body.images.length > 0;
+    if (!body.content && !hasPendingMedia && !hasDirectMedia && !pollData) {
+      return res.status(400).json({
+        status: false,
+        message: "Content or images are required to create a thread.",
+      });
+    }
+
+    await uploadValidatedMediaToCloudinary(req, res);
+
     const thread = await threadServices.createThread(body);
 
     res.json({
@@ -121,13 +154,28 @@ export const createThread = async (req: Request, res: Response) => {
       data: thread,
     });
   } catch (error) {
+    await rollbackCloudinaryAssets(res);
     const err = error as unknown as Error;
     console.log(err);
 
-    res.status(err.message.includes("restricted word") ? 400 : 500).json({
+    const cloudErr = error as { http_code?: number; message?: string };
+    const isSizeLimit =
+      cloudErr?.http_code === 413 ||
+      /file size too large|maximum is|too large/i.test(cloudErr?.message || "");
+    const statusCode = isSizeLimit
+      ? 413
+      : err.message?.includes("restricted word") || err.message?.includes("required")
+      ? 400
+      : 500;
+
+    res.status(statusCode).json({
       status: false,
-      message: err.message,
+      message: isSizeLimit
+        ? "Media file exceeds Cloudinary account upload limit"
+        : err.message,
     });
+  } finally {
+    await cleanupRequestTempFiles(req);
   }
 };
 

@@ -1,3 +1,6 @@
+import dns from "dns/promises";
+import net from "net";
+
 export interface ILinkPreviewData {
   url: string;
   title: string | null;
@@ -8,6 +11,8 @@ export interface ILinkPreviewData {
 
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 200;
+const MAX_REDIRECTS = 3;
+const MAX_CONTENT_LENGTH = 2 * 1024 * 1024;
 const previewCache = new Map<
   string,
   { data: ILinkPreviewData; expiresAt: number }
@@ -26,22 +31,76 @@ const isPrivateOrLocalHostname = (hostname: string): boolean => {
     return true;
   }
 
-  // Block private IPv4 ranges (10.x, 172.16-31.x, 192.168.x, 169.254.x)
-  const ipv4Match = lower.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  return isBlockedIpAddress(lower);
+};
+
+export const isBlockedIpAddress = (rawIp: string): boolean => {
+  const ip = rawIp.replace(/^\[|\]$/g, "").toLowerCase();
+  if (ip.startsWith("::ffff:")) {
+    return isBlockedIpAddress(ip.slice(7));
+  }
+
+  const ipv4Match = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4Match) {
     const [, a, b] = ipv4Match.map(Number);
-    if (
+    return (
+      a === 0 ||
       a === 10 ||
       a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
       (a === 192 && b === 168) ||
-      (a === 169 && b === 254)
-    ) {
-      return true;
-    }
+      a >= 224
+    );
+  }
+
+  if (net.isIPv6(ip)) {
+    return (
+      ip === "::" ||
+      ip === "::1" ||
+      ip.startsWith("fc") ||
+      ip.startsWith("fd") ||
+      ip.startsWith("fe8") ||
+      ip.startsWith("fe9") ||
+      ip.startsWith("fea") ||
+      ip.startsWith("feb")
+    );
   }
 
   return false;
+};
+
+const assertSafeTargetUrl = async (rawUrl: string): Promise<URL> => {
+  let parsed: URL;
+  try {
+    parsed = new URL((rawUrl || "").trim());
+  } catch {
+    throw new Error("Invalid URL");
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("Only HTTP/HTTPS URLs are supported");
+  }
+
+  if (isPrivateOrLocalHostname(parsed.hostname)) {
+    throw new Error("URL host is not allowed");
+  }
+
+  if (net.isIP(parsed.hostname) === 0) {
+    try {
+      const records = await dns.lookup(parsed.hostname, { all: true });
+      if (records.some((rec) => isBlockedIpAddress(rec.address))) {
+        throw new Error("URL host is not allowed");
+      }
+    } catch (err) {
+      if ((err as Error).message === "URL host is not allowed") {
+        throw err;
+      }
+    }
+  }
+
+  return parsed;
 };
 
 const decodeEntities = (text: string): string =>
@@ -85,39 +144,49 @@ const extractHtmlTitle = (html: string): string | null => {
 export const fetchLinkPreview = async (
   rawUrl: string
 ): Promise<ILinkPreviewData> => {
-  let parsed: URL;
-  try {
-    parsed = new URL((rawUrl || "").trim());
-  } catch {
-    throw new Error("Invalid URL");
-  }
-
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("Only HTTP/HTTPS URLs are supported");
-  }
-
-  if (isPrivateOrLocalHostname(parsed.hostname)) {
-    throw new Error("URL host is not allowed");
-  }
-
-  const normalizedUrl = parsed.toString();
+  let parsed = await assertSafeTargetUrl(rawUrl);
+  let normalizedUrl = parsed.toString();
   const cached = previewCache.get(normalizedUrl);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.data;
   }
 
-  const response = await fetch(normalizedUrl, {
-    method: "GET",
-    redirect: "follow",
-    signal: AbortSignal.timeout(4000),
-    headers: {
-      "User-Agent": "CircleAppBot/1.0 (+https://circle-app.local)",
-      Accept: "text/html,application/xhtml+xml",
-    },
-  });
+  let response: Response | null = null;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    response = await fetch(normalizedUrl, {
+      method: "GET",
+      redirect: "manual",
+      signal: AbortSignal.timeout(4000),
+      headers: {
+        "User-Agent": "CircleAppBot/1.0 (+https://circle-app.local)",
+        Accept: "text/html,application/xhtml+xml",
+      },
+    });
 
-  if (!response.ok) {
-    throw new Error(`Failed to fetch URL (${response.status})`);
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      if (!location) {
+        throw new Error(`Failed to fetch URL (${response.status})`);
+      }
+      if (hop === MAX_REDIRECTS) {
+        throw new Error("Too many redirects");
+      }
+      const nextUrl = new URL(location, normalizedUrl).toString();
+      parsed = await assertSafeTargetUrl(nextUrl);
+      normalizedUrl = parsed.toString();
+      continue;
+    }
+
+    break;
+  }
+
+  if (!response || !response.ok) {
+    throw new Error(`Failed to fetch URL (${response?.status ?? 500})`);
+  }
+
+  const contentLengthHeader = Number(response.headers.get("content-length") || 0);
+  if (contentLengthHeader > MAX_CONTENT_LENGTH) {
+    throw new Error("Response payload too large");
   }
 
   const contentType = response.headers.get("content-type") || "";

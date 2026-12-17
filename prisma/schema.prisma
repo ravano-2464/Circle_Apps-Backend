@@ -12,6 +12,21 @@ enum Role {
   ADMIN
 }
 
+enum AccountStatus {
+  ACTIVE
+  BANNED
+}
+
+enum WordMatchMode {
+  CONTAINS
+  EXACT
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
 enum NotificationType {
   LIKE
   REPLY
@@ -26,6 +41,11 @@ model User {
   email                 String         @unique
   password              String
   role                  Role           @default(USER)
+  status                AccountStatus  @default(ACTIVE)
+  bannedAt              DateTime?
+  tokenVersion          Int            @default(0)
+  resetTokenHash        String?
+  resetTokenExpiresAt   DateTime?
   suspendedUntil        DateTime?
   suspendReason         String?
   lastSeen              DateTime?
@@ -46,6 +66,7 @@ model User {
   mutesReceived         UserMute[]     @relation("UserMuted")
   threadReports         ThreadReport[]
   pushSubscriptions     PushSubscription[]
+  auditLogs             AdminAuditLog[] @relation("AdminAuditActor")
 }
 
 model Profile {
@@ -84,10 +105,13 @@ model Thread {
 }
 
 model ThreadImage {
-  id       Int    @id @default(autoincrement())
-  image    String
-  threadId Int
-  thread   Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  id        Int       @id @default(autoincrement())
+  image     String
+  mediaType MediaType @default(IMAGE)
+  threadId  Int
+  thread    Thread    @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([mediaType])
 }
 
 model Like {
@@ -142,18 +166,20 @@ model Bookmark {
 }
 
 model Message {
-  id         Int      @id @default(autoincrement())
-  content    String
-  mediaUrl   String?
-  senderId   Int
-  receiverId Int
-  isRead     Boolean  @default(false)
-  readAt     DateTime?
-  createdAt  DateTime @default(now())
+  id              Int       @id @default(autoincrement())
+  content         String
+  mediaUrl        String?
+  clientMessageId String?
+  senderId        Int
+  receiverId      Int
+  isRead          Boolean   @default(false)
+  readAt          DateTime?
+  createdAt       DateTime  @default(now())
 
   sender   User @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
   receiver User @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
 
+  @@unique([senderId, clientMessageId])
   @@index([senderId, receiverId, createdAt])
   @@index([receiverId, isRead])
 }
@@ -231,10 +257,11 @@ model ThreadReport {
 
 
 model BlockedWord {
-  id        Int      @id @default(autoincrement())
-  word      String   @unique
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id        Int           @id @default(autoincrement())
+  word      String        @unique
+  matchMode WordMatchMode @default(CONTAINS)
+  isActive  Boolean       @default(true)
+  createdAt DateTime      @default(now())
 }
 
 
@@ -256,4 +283,20 @@ model PushSubscription {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model AdminAuditLog {
+  id         Int      @id @default(autoincrement())
+  actorId    Int
+  targetType String
+  targetId   Int?
+  action     String
+  reason     String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User @relation("AdminAuditActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
 }

@@ -4,12 +4,16 @@ import jwt from "jsonwebtoken";
 import { IRegister } from "../types/app";
 import { registerValidation } from "../libs/validation/register";
 import { getJwtSecret } from "../utils/jwtUtils";
+import { validateCleanContent } from "./wordFilter";
+import { getBlockedUserIds } from "./moderation";
 
 export const register = async (payload: IRegister) => {
   const { error, value } = registerValidation.validate(payload);
   if (error) {
     throw new Error(error.details[0].message);
   }
+
+  await validateCleanContent([value.username, value.fullname]);
 
   if (typeof db?.bannedEmail?.findFirst === "function") {
     const isBanned = await db.bannedEmail.findFirst({
@@ -76,6 +80,10 @@ export const login = async (
     throw new Error("User or password is not valid");
   }
 
+  if (user.status === "BANNED") {
+    throw new Error("This account has been permanently banned");
+  }
+
   if (user.suspendedUntil && user.suspendedUntil > new Date()) {
     const reasonSuffix = user.suspendReason
       ? ` (Reason: ${user.suspendReason})`
@@ -85,9 +93,11 @@ export const login = async (
     );
   }
 
-  const token = jwt.sign({ id: user.id }, getJwtSecret(), {
-    expiresIn: "1d",
-  });
+  const token = jwt.sign(
+    { id: user.id, tokenVersion: user.tokenVersion ?? 0 },
+    getJwtSecret(),
+    { expiresIn: "1d" }
+  );
 
   return token;
 };
@@ -103,6 +113,7 @@ export const check = async (reqbody: { id: number }) => {
 export const getUsers = async (userId: number) => {
   return await db.user.findMany({
     where: {
+      status: "ACTIVE",
       NOT: {
         id: userId,
       },
@@ -133,14 +144,20 @@ export const searchUsers = async (query: string, userId?: number) => {
     return [];
   }
 
+  const blockedIds = await getBlockedUserIds(userId);
+  const excludedIds = Array.from(
+    new Set([...(userId ? [userId] : []), ...blockedIds])
+  );
+
   return await db.user.findMany({
     where: {
+      status: "ACTIVE",
       AND: [
-        ...(userId
+        ...(excludedIds.length > 0
           ? [
               {
                 id: {
-                  not: userId,
+                  notIn: excludedIds,
                 },
               },
             ]
@@ -177,6 +194,7 @@ export const getUserDetail = async (userId: number) => {
   return await db.user.findFirst({
     where: {
       id: userId,
+      status: "ACTIVE",
     },
     include: {
       profile: {
@@ -192,6 +210,9 @@ export const getUserDetail = async (userId: number) => {
 };
 
 export const getUserSuggest = async (userId: number) => {
+  const blockedIds = await getBlockedUserIds(userId);
+  const excludedIds = Array.from(new Set([userId, ...blockedIds]));
+
   return await db.user.findMany({
     take: 4,
     select: {
@@ -207,8 +228,9 @@ export const getUserSuggest = async (userId: number) => {
       },
     },
     where: {
+      status: "ACTIVE",
       id: {
-        not: userId,
+        notIn: excludedIds,
       },
       following: {
         none: {
@@ -222,6 +244,7 @@ export const getUserSuggest = async (userId: number) => {
 export const getUserByUsername = async (username: string) => {
   return await db.user.findFirst({
     where: {
+      status: "ACTIVE",
       username: {
         equals: username,
         mode: "insensitive",

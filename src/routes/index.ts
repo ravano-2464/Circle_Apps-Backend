@@ -11,6 +11,9 @@ import messageRouter from "./messageRouter";
 import moderationRouter from "./moderationRouter";
 import adminRouter from "./adminRouter";
 import { getLinkPreview } from "../controllers/linkPreview";
+import authentication from "../middlewares/authentication";
+import { linkPreviewLimiter } from "../middlewares/rateLimiter";
+import { getSignedUploadParams } from "../controllers/upload";
 
 const router = Router();
 
@@ -25,6 +28,7 @@ router.use("/", bookmarkRouter);
 router.use("/", messageRouter);
 router.use("/", moderationRouter);
 router.use("/", adminRouter);
-router.get("/link-preview", getLinkPreview);
+router.get("/link-preview", authentication, linkPreviewLimiter, getLinkPreview);
+router.post("/uploads/signature", authentication, getSignedUploadParams);
 
 export default router;

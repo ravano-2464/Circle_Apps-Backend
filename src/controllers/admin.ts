@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import * as wordFilterService from "../services/wordFilter";
 import * as adminUserService from "../services/adminUser";
+import { listAdminAuditLogs, recordAdminAction } from "../services/auditLog";
 
 export const getBlockedWords = async (_req: Request, res: Response) => {
   try {
@@ -14,7 +15,15 @@ export const getBlockedWords = async (_req: Request, res: Response) => {
 
 export const createBlockedWord = async (req: Request, res: Response) => {
   try {
-    const word = await wordFilterService.addBlockedWord(req.body.word);
+    const matchMode = req.body.matchMode === "EXACT" ? "EXACT" : "CONTAINS";
+    const word = await wordFilterService.addBlockedWord(req.body.word, matchMode);
+    await recordAdminAction({
+      actorId: Number(res.locals.user),
+      targetType: "BLOCKED_WORD",
+      targetId: word.id,
+      action: "BLOCKED_WORD_ADD",
+      metadata: { word: word.word, matchMode: word.matchMode },
+    });
     res.status(201).json({
       status: true,
       message: "Word added to filter list",
@@ -35,6 +44,13 @@ export const toggleBlockedWord = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
     const updated = await wordFilterService.toggleBlockedWord(id);
+    await recordAdminAction({
+      actorId: Number(res.locals.user),
+      targetType: "BLOCKED_WORD",
+      targetId: id,
+      action: "BLOCKED_WORD_TOGGLE",
+      metadata: { isActive: updated.isActive },
+    });
     res.json({
       status: true,
       message: updated.isActive ? "Word filter enabled" : "Word allowed",
@@ -51,6 +67,12 @@ export const removeBlockedWord = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
     await wordFilterService.deleteBlockedWord(id);
+    await recordAdminAction({
+      actorId: Number(res.locals.user),
+      targetType: "BLOCKED_WORD",
+      targetId: id,
+      action: "BLOCKED_WORD_DELETE",
+    });
     res.json({ status: true, message: "Word removed from filter list" });
   } catch (error) {
     const err = error as Error;
@@ -74,6 +96,12 @@ export const dismissReport = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
     await wordFilterService.dismissThreadReport(id);
+    await recordAdminAction({
+      actorId: Number(res.locals.user),
+      targetType: "THREAD_REPORT",
+      targetId: id,
+      action: "REPORT_DISMISS",
+    });
     res.json({ status: true, message: "Report dismissed" });
   } catch (error) {
     const err = error as Error;
@@ -86,6 +114,12 @@ export const removeReportedThread = async (req: Request, res: Response) => {
   try {
     const threadId = Number(req.params.threadId);
     await wordFilterService.deleteReportedThread(threadId);
+    await recordAdminAction({
+      actorId: Number(res.locals.user),
+      targetType: "THREAD",
+      targetId: threadId,
+      action: "ADMIN_THREAD_DELETE",
+    });
     res.json({ status: true, message: "Thread deleted by admin" });
   } catch (error) {
     const err = error as Error;
@@ -161,7 +195,7 @@ export const suspendUserAccount = async (req: Request, res: Response) => {
 export const unsuspendUserAccount = async (req: Request, res: Response) => {
   try {
     const targetUserId = Number(req.params.id);
-    const updated = await adminUserService.unsuspendUser(targetUserId);
+    const updated = await adminUserService.unsuspendUser(targetUserId, Number(res.locals.user));
     res.json({
       status: true,
       message: "User suspension lifted",
@@ -235,7 +269,7 @@ export const changeUserRole = async (req: Request, res: Response) => {
 export const removeBannedEmail = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
-    const removed = await adminUserService.unbanEmail(id);
+    const removed = await adminUserService.unbanEmail(id, Number(res.locals.user));
     res.json({
       status: true,
       message: "Email unbanned",
@@ -246,5 +280,16 @@ export const removeBannedEmail = async (req: Request, res: Response) => {
     res
       .status(getUserActionErrorStatus(err.message))
       .json({ status: false, message: err.message });
+  }
+};
+
+export const getAuditLogs = async (req: Request, res: Response) => {
+  try {
+    const limit = Number(req.query.limit) || 50;
+    const logs = await listAdminAuditLogs(limit);
+    res.json({ status: true, message: "success", data: logs });
+  } catch (error) {
+    const err = error as Error;
+    res.status(500).json({ status: false, message: err.message });
   }
 };

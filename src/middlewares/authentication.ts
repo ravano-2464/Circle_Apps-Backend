@@ -30,13 +30,37 @@ const authentication = async (
     if (typeof db?.user?.findUnique === "function" && !Number.isNaN(userId)) {
       const user = await db.user.findUnique({
         where: { id: userId },
-        select: { id: true, role: true, suspendedUntil: true, suspendReason: true },
+        select: {
+          id: true,
+          role: true,
+          status: true,
+          tokenVersion: true,
+          suspendedUntil: true,
+          suspendReason: true,
+        },
       });
 
       if (user === null) {
         return res
           .status(401)
           .json({ status: false, message: "Account no longer exists" });
+      }
+
+      if (user?.status === "BANNED") {
+        return res
+          .status(403)
+          .json({ status: false, message: "This account has been permanently banned" });
+      }
+
+      const tokenVersion = (decoded as AuthMiddlewareData).tokenVersion;
+      if (
+        tokenVersion !== undefined &&
+        user?.tokenVersion !== undefined &&
+        tokenVersion !== user.tokenVersion
+      ) {
+        return res
+          .status(401)
+          .json({ status: false, message: "Session expired. Please login again." });
       }
 
       if (user?.suspendedUntil && user.suspendedUntil > new Date()) {
