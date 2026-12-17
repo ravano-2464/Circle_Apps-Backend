@@ -133,3 +133,41 @@ export const sendResetPasswordEmail = async (email: string, token: string) => {
     ],
   });
 };
+
+
+export const sendVerificationEmail = async (email: string, token: string) => {
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASSWORD) {
+    return;
+  }
+
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASSWORD,
+    },
+  });
+
+  const verifyLink = `${process.env.FRONTEND_URL || "http://localhost:5173"}/verify-email?token=${token}`;
+
+  await transporter.sendMail({
+    from: `"Circle Security" <${process.env.EMAIL_USER}>`,
+    to: email,
+    subject: "Verify your Circle App email address",
+    text: `Welcome to Circle App! Verify your email address within 24 hours:\n${verifyLink}`,
+    html: `
+      <div style="font-family:Arial,sans-serif;background:#0f1115;color:#e5e7eb;padding:32px;">
+        <div style="max-width:520px;margin:0 auto;background:#181a20;border:1px solid #2a2e39;border-radius:14px;padding:28px;">
+          <h2 style="color:#00c818;margin-top:0;">Verify your email</h2>
+          <p style="line-height:1.6;">Click the button below to verify your Circle App email address. This link expires in 24 hours.</p>
+          <p style="margin:24px 0;">
+            <a href="${verifyLink}" style="background:#04a51e;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold;">
+              Verify Email
+            </a>
+          </p>
+          <p style="font-size:12px;color:#9ca3af;">If you did not create an account, you can safely ignore this email.</p>
+        </div>
+      </div>
+    `,
+  });
+};

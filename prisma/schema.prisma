@@ -14,7 +14,20 @@ enum Role {
 
 enum AccountStatus {
   ACTIVE
+  DEACTIVATED
   BANNED
+}
+
+enum FollowRequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum ReplyPermission {
+  EVERYONE
+  FOLLOWING
+  MENTIONED_ONLY
 }
 
 enum WordMatchMode {
@@ -27,11 +40,38 @@ enum MediaType {
   VIDEO
 }
 
+enum ThreadStatus {
+  PUBLISHED
+  DRAFT
+  SCHEDULED
+}
+
 enum NotificationType {
   LIKE
   REPLY
   FOLLOW
   REPOST
+  FOLLOW_REQUEST
+  MENTION
+  SYSTEM
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWED
+  ACTIONED
+  DISMISSED
+}
+
+enum AppealStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AppealType {
+  ACCOUNT_SUSPENSION
+  CONTENT_REMOVAL
 }
 
 model User {
@@ -41,14 +81,25 @@ model User {
   email                 String         @unique
   password              String
   role                  Role           @default(USER)
-  status                AccountStatus  @default(ACTIVE)
-  bannedAt              DateTime?
-  tokenVersion          Int            @default(0)
-  resetTokenHash        String?
-  resetTokenExpiresAt   DateTime?
-  suspendedUntil        DateTime?
-  suspendReason         String?
-  lastSeen              DateTime?
+  status                     AccountStatus   @default(ACTIVE)
+  bannedAt                   DateTime?
+  deactivatedAt              DateTime?
+  tokenVersion               Int             @default(0)
+  resetTokenHash             String?
+  resetTokenExpiresAt        DateTime?
+  emailVerifiedAt            DateTime?
+  emailVerificationTokenHash String?
+  emailVerificationExpiresAt DateTime?
+  twoFactorEnabled           Boolean         @default(false)
+  twoFactorSecretEncrypted   String?
+  twoFactorBackupCodes       String[]        @default([])
+  isPrivate                  Boolean         @default(false)
+  defaultReplyPermission     ReplyPermission @default(EVERYONE)
+  hideOnlineStatus           Boolean         @default(false)
+  disableReadReceipts        Boolean         @default(false)
+  suspendedUntil             DateTime?
+  suspendReason              String?
+  lastSeen                   DateTime?
   profile               Profile?
   thread                Thread[]
   like                  Like[]
@@ -67,6 +118,13 @@ model User {
   threadReports         ThreadReport[]
   pushSubscriptions     PushSubscription[]
   auditLogs             AdminAuditLog[] @relation("AdminAuditActor")
+  sessions              UserSession[]
+  followRequestsSent     FollowRequest[] @relation("FollowRequester")
+  followRequestsReceived FollowRequest[] @relation("FollowTarget")
+  reportsReviewed        ThreadReport[]  @relation("ReportReviewer")
+  appeals                Appeal[]        @relation("AppealUser")
+  appealsReviewed        Appeal[]        @relation("AppealReviewer")
+  messageReactions       MessageReaction[]
 }
 
 model Profile {
@@ -93,8 +151,12 @@ model Thread {
   repostOfId    Int?
   repostOf      Thread?        @relation("ThreadReposts", fields: [repostOfId], references: [id], onDelete: Cascade)
   reposts       Thread[]       @relation("ThreadReposts")
-  isEdited      Boolean        @default(false)
-  isPinned      Boolean        @default(false)
+  isEdited        Boolean         @default(false)
+  isPinned        Boolean         @default(false)
+  replyPermission ReplyPermission @default(EVERYONE)
+  status          ThreadStatus    @default(PUBLISHED)
+  scheduledAt     DateTime?
+  isSensitive     Boolean         @default(false)
   poll          Poll?
   reports       ThreadReport[]
   create        DateTime       @default(now())
@@ -102,11 +164,13 @@ model Thread {
   @@index([userId, threadId])
   @@index([threadId, id])
   @@index([repostOfId])
+  @@index([status, scheduledAt])
 }
 
 model ThreadImage {
   id        Int       @id @default(autoincrement())
   image     String
+  altText   String?
   mediaType MediaType @default(IMAGE)
   threadId  Int
   thread    Thread    @relation(fields: [threadId], references: [id], onDelete: Cascade)
@@ -166,22 +230,39 @@ model Bookmark {
 }
 
 model Message {
-  id              Int       @id @default(autoincrement())
-  content         String
-  mediaUrl        String?
-  clientMessageId String?
-  senderId        Int
-  receiverId      Int
-  isRead          Boolean   @default(false)
-  readAt          DateTime?
-  createdAt       DateTime  @default(now())
+  id               Int       @id @default(autoincrement())
+  content          String
+  mediaUrl         String?
+  clientMessageId  String?
+  replyToMessageId Int?
+  senderId         Int
+  receiverId       Int
+  isRead           Boolean   @default(false)
+  readAt           DateTime?
+  createdAt        DateTime  @default(now())
 
-  sender   User @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
-  receiver User @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  sender    User              @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver  User              @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  replyTo   Message?          @relation("MessageReply", fields: [replyToMessageId], references: [id], onDelete: SetNull)
+  replies   Message[]         @relation("MessageReply")
+  reactions MessageReaction[]
 
   @@unique([senderId, clientMessageId])
   @@index([senderId, receiverId, createdAt])
   @@index([receiverId, isRead])
+}
+
+model MessageReaction {
+  id        Int      @id @default(autoincrement())
+  messageId Int
+  userId    Int
+  emoji     String
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
 }
 
 
@@ -242,17 +323,23 @@ model UserMute {
 }
 
 model ThreadReport {
-  id         Int      @id @default(autoincrement())
-  threadId   Int
-  reporterId Int
-  reason     String
-  details    String?
-  createdAt  DateTime @default(now())
+  id             Int          @id @default(autoincrement())
+  threadId       Int
+  reporterId     Int
+  reason         String
+  details        String?
+  status         ReportStatus @default(OPEN)
+  reviewedById   Int?
+  reviewedAt     DateTime?
+  resolutionNote String?
+  createdAt      DateTime     @default(now())
 
-  thread   Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  reporter User   @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  thread     Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  reporter   User   @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reviewedBy User?  @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
   @@unique([threadId, reporterId])
+  @@index([status, createdAt])
 }
 
 
@@ -299,4 +386,55 @@ model AdminAuditLog {
 
   @@index([actorId, createdAt])
   @@index([targetType, targetId])
+}
+
+model UserSession {
+  id           String    @id @default(cuid())
+  userId       Int
+  tokenHash    String    @unique
+  userAgent    String?
+  ipAddress    String?
+  lastActiveAt DateTime  @default(now())
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+}
+
+model FollowRequest {
+  id          Int                 @id @default(autoincrement())
+  requesterId Int
+  targetId    Int
+  status      FollowRequestStatus @default(PENDING)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  requester User @relation("FollowRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  target    User @relation("FollowTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, targetId])
+  @@index([targetId, status])
+}
+
+model Appeal {
+  id             Int          @id @default(autoincrement())
+  userId         Int
+  type           AppealType
+  reason         String
+  evidenceUrl    String?
+  targetThreadId Int?
+  status         AppealStatus @default(PENDING)
+  adminResponse  String?
+  reviewedById   Int?
+  reviewedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  user       User  @relation("AppealUser", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("AppealReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([status, createdAt])
 }

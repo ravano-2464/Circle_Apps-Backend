@@ -3,8 +3,9 @@ import jwt from "jsonwebtoken";
 import db from "../db";
 import { AuthMiddlewareData } from "../types/app";
 import { getJwtSecret } from "../utils/jwtUtils";
+import { hashSessionToken } from "../services/session";
 
-const authentication = async (
+const createAuthMiddleware = (allowSuspended: boolean) => async (
   req: Request,
   res: Response,
   next: NextFunction
@@ -63,7 +64,7 @@ const authentication = async (
           .json({ status: false, message: "Session expired. Please login again." });
       }
 
-      if (user?.suspendedUntil && user.suspendedUntil > new Date()) {
+      if (!allowSuspended && user?.suspendedUntil && user.suspendedUntil > new Date()) {
         const reasonSuffix = user.suspendReason
           ? ` (Reason: ${user.suspendReason})`
           : "";
@@ -75,6 +76,26 @@ const authentication = async (
 
       if (user?.role) {
         res.locals.userRole = user.role;
+      }
+
+      if (typeof db?.userSession?.findUnique === "function") {
+        const session = await db.userSession.findUnique({
+          where: { tokenHash: hashSessionToken(token) },
+          select: { id: true, revokedAt: true },
+        });
+        if (session?.revokedAt) {
+          return res
+            .status(401)
+            .json({ status: false, message: "Session has been revoked" });
+        }
+        if (session) {
+          void db.userSession
+            .update({
+              where: { id: session.id },
+              data: { lastActiveAt: new Date() },
+            })
+            .catch(() => {});
+        }
       }
     }
 
@@ -99,5 +120,8 @@ const authentication = async (
     });
   }
 };
+
+const authentication = createAuthMiddleware(false);
+export const authenticationAllowSuspended = createAuthMiddleware(true);
 
 export default authentication;

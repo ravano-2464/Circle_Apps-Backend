@@ -71,13 +71,15 @@ export const sendMessage = async (req: Request, res: Response) => {
     await messageService.validateMessageRequest(senderId, receiverId, content, hasMedia);
     await uploadValidatedMediaToCloudinary(req, res);
 
+    const replyToMessageId = req.body.replyToMessageId ? Number(req.body.replyToMessageId) : undefined;
     const message = await messageService.sendMessage(
       senderId,
       receiverId,
       content,
       req.body.mediaUrl,
       true,
-      req.body.clientMessageId
+      req.body.clientMessageId,
+      replyToMessageId
     );
 
     const io = getIO();
@@ -141,5 +143,40 @@ export const deleteMessage = async (req: Request, res: Response) => {
         ? 403
         : 500;
     res.status(statusCode).json({ status: false, message: err.message });
+  }
+};
+
+
+export const toggleReaction = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const messageId = Number(req.params.messageId);
+    const emoji = String(req.body?.emoji || "");
+    const result = await messageService.toggleMessageReaction(userId, messageId, emoji);
+
+    const io = getIO();
+    if (io) {
+      io.to(`user:${result.senderId}`).emit("message_reaction", result);
+      io.to(`user:${result.receiverId}`).emit("message_reaction", result);
+    }
+
+    res.json({ status: true, message: "success", data: result });
+  } catch (error) {
+    const err = error as Error;
+    const code = err.message.includes("not found") ? 404 : err.message.includes("access") ? 403 : 400;
+    res.status(code).json({ status: false, message: err.message });
+  }
+};
+
+export const searchMessages = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const partnerId = Number(req.params.partnerId);
+    const q = String(req.query.q || "");
+    const items = await messageService.searchConversationMessages(userId, partnerId, q);
+    res.json({ status: true, message: "success", data: items });
+  } catch (error) {
+    const err = error as Error;
+    res.status(500).json({ status: false, message: err.message });
   }
 };

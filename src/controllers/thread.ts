@@ -454,3 +454,39 @@ export const votePoll = async (req: Request, res: Response) => {
     });
   }
 };
+
+
+export const getMyDrafts = async (_req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const drafts = await threadServices.getMyDraftsAndScheduled(userId);
+    res.json({ status: true, message: "success", data: drafts });
+  } catch (error) {
+    const err = error as Error;
+    res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+export const publishDraft = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const threadId = Number(req.params.threadId);
+    const updated = await threadServices.publishDraftThread(userId, threadId);
+    res.json({ status: true, message: "Thread published", data: updated });
+  } catch (error) {
+    const err = error as Error;
+    const code = err.message.includes("not found") ? 404 : err.message.includes("Forbidden") ? 403 : 400;
+    res.status(code).json({ status: false, message: err.message });
+  }
+};
+
+export const getHashtagSuggestions = async (req: Request, res: Response) => {
+  try {
+    const q = String(req.query.q || "");
+    const items = await threadServices.suggestHashtags(q);
+    res.json({ status: true, message: "success", data: items });
+  } catch (error) {
+    const err = error as Error;
+    res.status(500).json({ status: false, message: err.message });
+  }
+};

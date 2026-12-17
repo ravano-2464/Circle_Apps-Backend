@@ -1,5 +1,8 @@
 import db from "../db";
+import { ReportStatus } from "@prisma/client";
 import { destroyCloudinaryUrls } from "../middlewares/uploads";
+import { recordAdminAction } from "./auditLog";
+import { createNotification } from "./notification";
 
 export type WordMatchMode = "CONTAINS" | "EXACT";
 
@@ -190,11 +193,16 @@ export const deleteBlockedWord = async (id: number) => {
   return deleted;
 };
 
-export const listThreadReports = async () => {
+export const listThreadReports = async (status?: ReportStatus | "ALL") => {
+  const where = status && status !== "ALL" ? { status } : undefined;
   return await db.threadReport.findMany({
+    where,
     orderBy: { createdAt: "desc" },
     include: {
       reporter: {
+        select: { id: true, username: true, fullname: true },
+      },
+      reviewedBy: {
         select: { id: true, username: true, fullname: true },
       },
       thread: {
@@ -208,12 +216,75 @@ export const listThreadReports = async () => {
   });
 };
 
-export const dismissThreadReport = async (reportId: number) => {
+export const updateReportTicketStatus = async (
+  adminId: number,
+  reportId: number,
+  status: ReportStatus,
+  resolutionNote?: string
+) => {
   const existing = await db.threadReport.findUnique({
     where: { id: reportId },
   });
   if (!existing) {
     throw new Error("Report not found");
+  }
+
+  const updated = await db.threadReport.update({
+    where: { id: reportId },
+    data: {
+      status,
+      reviewedById: adminId,
+      reviewedAt: new Date(),
+      resolutionNote: resolutionNote?.trim() || null,
+    },
+  });
+
+  if (status === "ACTIONED" || status === "DISMISSED") {
+    await createNotification({
+      type: "SYSTEM",
+      recipientId: existing.reporterId,
+      actorId: adminId,
+      threadId: existing.threadId,
+    });
+  }
+
+  await recordAdminAction({
+    actorId: adminId,
+    targetType: "THREAD_REPORT",
+    targetId: reportId,
+    action: `REPORT_${status}`,
+    reason: resolutionNote || null,
+  });
+
+  return updated;
+};
+
+export const dismissThreadReport = async (reportId: number, adminId?: number) => {
+  const existing = await db.threadReport.findUnique({
+    where: { id: reportId },
+  });
+  if (!existing) {
+    throw new Error("Report not found");
+  }
+
+  if (typeof db?.threadReport?.update === "function") {
+    const updated = await db.threadReport.update({
+      where: { id: reportId },
+      data: {
+        status: "DISMISSED",
+        reviewedById: adminId ?? null,
+        reviewedAt: new Date(),
+      },
+    });
+    if (adminId) {
+      await createNotification({
+        type: "SYSTEM",
+        recipientId: existing.reporterId,
+        actorId: adminId,
+        threadId: existing.threadId,
+      });
+    }
+    return updated;
   }
 
   return await db.threadReport.delete({

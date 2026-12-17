@@ -39,19 +39,31 @@ export const login = async (req: Request, res: Response) => {
       });
     }
 
-    const token = await userService.login(username, password);
+    const result = await userService.login(username, password, {
+      userAgent: req.headers["user-agent"],
+      ipAddress: req.ip,
+    });
+
+    if (typeof result === "object" && result.requiresTwoFactor) {
+      return res.json({
+        status: true,
+        requiresTwoFactor: true,
+        challengeToken: result.challengeToken,
+        message: "2FA verification required",
+      });
+    }
 
     res.json({
       status: true,
       message: "success",
-      data: token,
+      data: result,
     });
   } catch (error) {
     const err = error as unknown as Error;
     console.log(err);
 
     const statusCode =
-      err.message.startsWith("Your account is suspended")
+      err.message.startsWith("Your account is suspended") || err.message.includes("permanently banned")
         ? 403
         : err.message === "User or password is not valid" ? 401 : 500;
 

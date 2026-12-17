@@ -1,7 +1,10 @@
 import { Request, Response } from "express";
 import * as wordFilterService from "../services/wordFilter";
 import * as adminUserService from "../services/adminUser";
+import { ReportStatus } from "@prisma/client";
 import { listAdminAuditLogs, recordAdminAction } from "../services/auditLog";
+import * as appealService from "../services/appeal";
+import { getAdminAnalytics } from "../services/adminAnalytics";
 
 export const getBlockedWords = async (_req: Request, res: Response) => {
   try {
@@ -81,9 +84,13 @@ export const removeBlockedWord = async (req: Request, res: Response) => {
   }
 };
 
-export const getReports = async (_req: Request, res: Response) => {
+export const getReports = async (req: Request, res: Response) => {
   try {
-    const reports = await wordFilterService.listThreadReports();
+    const rawStatus = typeof req.query.status === "string" ? req.query.status : undefined;
+    const status = rawStatus && ["ALL", "OPEN", "REVIEWED", "ACTIONED", "DISMISSED"].includes(rawStatus)
+      ? (rawStatus as ReportStatus | "ALL")
+      : undefined;
+    const reports = await wordFilterService.listThreadReports(status);
     res.json({ status: true, message: "success", data: reports });
   } catch (error) {
     const err = error as Error;
@@ -91,11 +98,33 @@ export const getReports = async (_req: Request, res: Response) => {
   }
 };
 
+export const updateReportStatus = async (req: Request, res: Response) => {
+  try {
+    const adminId = Number(res.locals.user);
+    const id = Number(req.params.id);
+    const status = req.body?.status as ReportStatus;
+    if (!["OPEN", "REVIEWED", "ACTIONED", "DISMISSED"].includes(status)) {
+      return res.status(400).json({ status: false, message: "Invalid report status" });
+    }
+    const updated = await wordFilterService.updateReportTicketStatus(
+      adminId,
+      id,
+      status,
+      req.body?.resolutionNote
+    );
+    res.json({ status: true, message: "Report status updated", data: updated });
+  } catch (error) {
+    const err = error as Error;
+    const code = err.message.includes("not found") ? 404 : 500;
+    res.status(code).json({ status: false, message: err.message });
+  }
+};
+
 
 export const dismissReport = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
-    await wordFilterService.dismissThreadReport(id);
+    await wordFilterService.dismissThreadReport(id, Number(res.locals.user));
     await recordAdminAction({
       actorId: Number(res.locals.user),
       targetType: "THREAD_REPORT",
@@ -285,9 +314,76 @@ export const removeBannedEmail = async (req: Request, res: Response) => {
 
 export const getAuditLogs = async (req: Request, res: Response) => {
   try {
-    const limit = Number(req.query.limit) || 50;
-    const logs = await listAdminAuditLogs(limit);
-    res.json({ status: true, message: "success", data: logs });
+    const result = await listAdminAuditLogs({
+      actorId: req.query.actorId ? Number(req.query.actorId) : undefined,
+      action: typeof req.query.action === "string" ? req.query.action : undefined,
+      targetType: typeof req.query.targetType === "string" ? req.query.targetType : undefined,
+      from: typeof req.query.from === "string" ? req.query.from : undefined,
+      to: typeof req.query.to === "string" ? req.query.to : undefined,
+      page: Number(req.query.page) || 1,
+      limit: Number(req.query.limit) || 20,
+    });
+    res.json({ status: true, message: "success", data: result });
+  } catch (error) {
+    const err = error as Error;
+    res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+export const getAdminAppeals = async (req: Request, res: Response) => {
+  try {
+    const status = typeof req.query.status === "string" ? req.query.status : "ALL";
+    const appeals = await appealService.listAppealsForAdmin(status as "ALL" | "PENDING" | "APPROVED" | "REJECTED");
+    res.json({ status: true, message: "success", data: appeals });
+  } catch (error) {
+    const err = error as Error;
+    res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+export const resolveAdminAppeal = async (req: Request, res: Response) => {
+  try {
+    const adminId = Number(res.locals.user);
+    const id = Number(req.params.id);
+    const status = req.body?.status === "APPROVED" ? "APPROVED" : "REJECTED";
+    const updated = await appealService.resolveAppeal(adminId, id, {
+      status,
+      adminResponse: req.body?.adminResponse,
+    });
+    res.json({ status: true, message: "Appeal reviewed", data: updated });
+  } catch (error) {
+    const err = error as Error;
+    const code = err.message.includes("not found") ? 404 : 400;
+    res.status(code).json({ status: false, message: err.message });
+  }
+};
+
+export const getAnalytics = async (_req: Request, res: Response) => {
+  try {
+    const data = await getAdminAnalytics();
+    res.json({ status: true, message: "success", data });
+  } catch (error) {
+    const err = error as Error;
+    res.status(500).json({ status: false, message: err.message });
+  }
+};
+
+export const submitUserAppeal = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const appeal = await appealService.createAppeal(userId, req.body);
+    res.status(201).json({ status: true, message: "Appeal submitted", data: appeal });
+  } catch (error) {
+    const err = error as Error;
+    res.status(400).json({ status: false, message: err.message });
+  }
+};
+
+export const getUserAppeals = async (_req: Request, res: Response) => {
+  try {
+    const userId = Number(res.locals.user);
+    const appeals = await appealService.listMyAppeals(userId);
+    res.json({ status: true, message: "success", data: appeals });
   } catch (error) {
     const err = error as Error;
     res.status(500).json({ status: false, message: err.message });

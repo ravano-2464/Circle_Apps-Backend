@@ -12,6 +12,10 @@ import { globalErrorHandler, notFoundHandler } from "./middlewares/errorHandler"
 import authentication from "./middlewares/authentication";
 import { requireAdmin } from "./middlewares/adminAuth";
 import { requireTelemetryAccess } from "./middlewares/telemetryAuth";
+import { requestIdMiddleware } from "./libs/logger";
+import { initSentryIfConfigured } from "./libs/sentry";
+import { startScheduledThreadWorker } from "./libs/scheduler";
+import { getThreadOgMeta, getUserOgMeta } from "./controllers/og";
 import {
   getServerSnapshot,
   monitorEmitter,
@@ -20,7 +24,10 @@ import {
 import { renderServerDashboardHtml } from "./views/dashboard";
 
 export const createApp = () => {
+  initSentryIfConfigured();
+  startScheduledThreadWorker();
   const app = express();
+  app.use(requestIdMiddleware);
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.use(
@@ -120,6 +127,9 @@ export const createApp = () => {
     process.env.NODE_ENV === "production"
       ? [authentication, requireAdmin]
       : [];
+
+  app.get("/og/thread/:id", getThreadOgMeta);
+  app.get("/og/user/:username", getUserOgMeta);
 
   app.get("/api-docs.json", ...docsGuards, (_req, res) => {
     res.json(swaggerSpec);

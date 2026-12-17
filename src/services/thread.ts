@@ -3,8 +3,9 @@ import { destroyCloudinaryUrls } from "../middlewares/uploads";
 import { createNotification } from "./notification";
 import { IThread } from "../types/app";
 import { parsePollInput, pollInclude } from "./poll";
-import { getExcludedUserIds } from "./moderation";
+import { getExcludedUserIds, isBlockedBetween } from "./moderation";
 import { validateCleanContent } from "./wordFilter";
+import { assertNotSpam } from "./antiSpam";
 
 export interface IPaginationMeta {
   page: number;
@@ -238,8 +239,54 @@ export const getMyThreads = async (userId: number) => {
   });
 };
 
+const notifyMentionedUsers = async (
+  actorId: number,
+  content: string | null | undefined,
+  threadId: number
+) => {
+  if (!content || typeof db?.user?.findMany !== "function") return;
+  const matches = content.match(/@([a-zA-Z0-9_]{2,30})/g);
+  if (!matches || matches.length === 0) return;
+
+  const usernames = Array.from(
+    new Set(matches.map((m) => m.slice(1).toLowerCase()))
+  ).slice(0, 10);
+
+  const users = await db.user.findMany({
+    where: {
+      status: "ACTIVE",
+      OR: usernames.map((u) => ({
+        username: { equals: u, mode: "insensitive" },
+      })),
+    },
+    select: { id: true },
+  });
+
+  for (const target of users) {
+    if (target.id === actorId) continue;
+    if (typeof db?.userBlock?.findFirst === "function") {
+      const blocked = await isBlockedBetween(actorId, target.id);
+      if (blocked) continue;
+    }
+    await createNotification({
+      type: "MENTION",
+      recipientId: target.id,
+      actorId,
+      threadId,
+    });
+  }
+};
+
 export const createThread = async (
-  payload: IThread & { pollOptions?: unknown; pollDurationHours?: unknown }
+  payload: IThread & {
+    pollOptions?: unknown;
+    pollDurationHours?: unknown;
+    replyPermission?: "EVERYONE" | "FOLLOWING" | "MENTIONED_ONLY";
+    status?: "PUBLISHED" | "DRAFT" | "SCHEDULED";
+    scheduledAt?: string;
+    isSensitive?: boolean | string;
+    altTexts?: string[] | string;
+  }
 ) => {
   const pollData = parsePollInput(payload.pollOptions, payload.pollDurationHours);
   await validateCleanContent([
@@ -255,14 +302,84 @@ export const createThread = async (
   }
 
   const parentId = payload.threadId ? +payload.threadId : null;
+  assertNotSpam(Number(payload.userId), payload.content, parentId ? "reply" : "thread");
+
+  if (parentId && typeof db?.thread?.findUnique === "function") {
+    const parent = await db.thread.findUnique({
+      where: { id: parentId },
+      select: { id: true, userId: true, content: true, replyPermission: true },
+    });
+    if (parent && parent.userId !== Number(payload.userId)) {
+      if (parent.replyPermission === "FOLLOWING" && typeof db?.follow?.findFirst === "function") {
+        const isAllowed = await db.follow.findFirst({
+          where: {
+            followerId: parent.userId,
+            followingId: Number(payload.userId),
+          },
+          select: { id: true },
+        });
+        if (!isAllowed) {
+          throw new Error("Only accounts the author follows can reply to this thread");
+        }
+      } else if (
+        parent.replyPermission === "MENTIONED_ONLY" &&
+        typeof db?.user?.findUnique === "function"
+      ) {
+        const actor = await db.user.findUnique({
+          where: { id: Number(payload.userId) },
+          select: { username: true },
+        });
+        const mentioned =
+          actor?.username &&
+          (parent.content || "")
+            .toLowerCase()
+            .includes("@" + actor.username.toLowerCase());
+        if (!mentioned) {
+          throw new Error("Only mentioned accounts can reply to this thread");
+        }
+      }
+    }
+  }
+
+  let resolvedReplyPermission = payload.replyPermission;
+  if (
+    !resolvedReplyPermission &&
+    !parentId &&
+    typeof db?.user?.findUnique === "function"
+  ) {
+    const authorPrefs = await db.user.findUnique({
+      where: { id: Number(payload.userId) },
+      select: { defaultReplyPermission: true },
+    });
+    resolvedReplyPermission = authorPrefs?.defaultReplyPermission;
+  }
+
+  const requestedStatus =
+    payload.status === "DRAFT" || payload.status === "SCHEDULED"
+      ? payload.status
+      : "PUBLISHED";
+  const parsedScheduledAt =
+    requestedStatus === "SCHEDULED" && payload.scheduledAt
+      ? new Date(payload.scheduledAt)
+      : null;
+  const isSensitive =
+    payload.isSensitive === true || payload.isSensitive === "true";
 
   const thread = await db.thread.create({
     data: {
       content: payload.content,
       userId: payload.userId,
       threadId: parentId,
+      ...(resolvedReplyPermission ? { replyPermission: resolvedReplyPermission } : {}),
+      ...(requestedStatus !== "PUBLISHED" ? { status: requestedStatus } : {}),
+      ...(parsedScheduledAt ? { scheduledAt: parsedScheduledAt } : {}),
+      ...(isSensitive ? { isSensitive: true } : {}),
     },
   });
+
+  if (requestedStatus === "PUBLISHED") {
+    await notifyMentionedUsers(Number(payload.userId), payload.content, thread.id);
+  }
 
   if (pollData && !parentId) {
     const expiresAt = new Date(
@@ -857,4 +974,60 @@ export const togglePinThread = async (threadId: number, userId: number) => {
   });
 
   return { pinned: true, message: "Thread pinned to profile", data: updated };
+};
+
+
+export const getMyDraftsAndScheduled = async (userId: number) => {
+  return db.thread.findMany({
+    where: {
+      userId,
+      status: { in: ["DRAFT", "SCHEDULED"] },
+    },
+    orderBy: { create: "desc" },
+    include: {
+      image: { select: { image: true, altText: true, mediaType: true } },
+    },
+  });
+};
+
+export const publishDraftThread = async (userId: number, threadId: number) => {
+  const existing = await db.thread.findUnique({
+    where: { id: threadId },
+    select: { id: true, userId: true, status: true, content: true },
+  });
+  if (!existing) throw new Error("Thread not found");
+  if (existing.userId !== userId) throw new Error("Forbidden");
+
+  const updated = await db.thread.update({
+    where: { id: threadId },
+    data: { status: "PUBLISHED", scheduledAt: null },
+  });
+  await notifyMentionedUsers(userId, existing.content, threadId);
+  return updated;
+};
+
+export const suggestHashtags = async (query: string) => {
+  const q = (query || "").replace(/^#/, "").trim().toLowerCase();
+  const threads = await db.thread.findMany({
+    where: { status: "PUBLISHED", content: { not: null } },
+    take: 300,
+    orderBy: { create: "desc" },
+    select: { content: true },
+  });
+
+  const counts = new Map<string, number>();
+  for (const t of threads) {
+    const matches = (t.content || "").match(/#[a-zA-Z0-9_]+/g) || [];
+    for (const tag of matches) {
+      const clean = tag.slice(1).toLowerCase();
+      if (!q || clean.includes(q)) {
+        counts.set(clean, (counts.get(clean) ?? 0) + 1);
+      }
+    }
+  }
+
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([tag, count]) => ({ tag, count }));
 };

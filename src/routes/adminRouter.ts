@@ -6,7 +6,11 @@ import {
   changeUserRole,
   createBlockedWord,
   dismissReport,
+  getAdminAppeals,
   getAdminUsers,
+  getAnalytics,
+  resolveAdminAppeal,
+  updateReportStatus,
   getAuditLogs,
   getBannedEmails,
   getBlockedWords,
@@ -38,6 +42,10 @@ adminRouter.patch("/admin/users/:id/role", changeUserRole);
 adminRouter.get("/admin/banned-emails", getBannedEmails);
 adminRouter.delete("/admin/banned-emails/:id", removeBannedEmail);
 
+adminRouter.patch("/admin/reports/:id/status", updateReportStatus);
+adminRouter.get("/admin/appeals", getAdminAppeals);
+adminRouter.patch("/admin/appeals/:id", resolveAdminAppeal);
+adminRouter.get("/admin/analytics", getAnalytics);
 adminRouter.get("/admin/audit-logs", getAuditLogs);
 
 export default adminRouter;

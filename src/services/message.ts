@@ -3,6 +3,7 @@ import { destroyCloudinaryUrls } from "../middlewares/uploads";
 import { isUserOnline } from "../libs/socket";
 import { isBlockedBetween } from "./moderation";
 import { validateCleanContent } from "./wordFilter";
+import { assertNotSpam } from "./antiSpam";
 import { sendPushToUser } from "../libs/webPush";
 
 export const validateMessageRequest = async (
@@ -12,6 +13,7 @@ export const validateMessageRequest = async (
   hasMedia: boolean
 ) => {
   const trimmed = (content || "").trim();
+  assertNotSpam(senderId, trimmed, "dm");
   if (!trimmed && !hasMedia) {
     throw new Error("Message content or media is required");
   }
@@ -43,7 +45,8 @@ export const sendMessage = async (
   content: string,
   mediaUrl?: string,
   skipValidation = false,
-  clientMessageId?: string
+  clientMessageId?: string,
+  replyToMessageId?: number
 ) => {
   const cleanMediaUrl = mediaUrl?.trim() || null;
   const cleanClientMsgId = clientMessageId?.trim() || null;
@@ -92,6 +95,7 @@ export const sendMessage = async (
       content: trimmed,
       mediaUrl: cleanMediaUrl,
       ...(cleanClientMsgId ? { clientMessageId: cleanClientMsgId } : {}),
+      ...(replyToMessageId ? { replyToMessageId } : {}),
     },
     include: {
       sender: {
@@ -127,7 +131,16 @@ export const sendMessage = async (
 };
 
 export const markMessagesAsRead = async (userId: number, partnerId: number) => {
-  const readAt = new Date();
+  let receiptsDisabled = false;
+  if (typeof db?.user?.findMany === "function") {
+    const users = await db.user.findMany({
+      where: { id: { in: [userId, partnerId] } },
+      select: { disableReadReceipts: true },
+    });
+    receiptsDisabled = users.some((u) => u.disableReadReceipts);
+  }
+
+  const readAt = receiptsDisabled ? null : new Date();
   const result = await db.message.updateMany({
     where: {
       senderId: partnerId,
@@ -136,13 +149,13 @@ export const markMessagesAsRead = async (userId: number, partnerId: number) => {
     },
     data: {
       isRead: true,
-      readAt,
+      ...(readAt ? { readAt } : {}),
     },
   });
 
   return {
     count: result.count,
-    readAt: result.count > 0 ? readAt : null,
+    readAt: !receiptsDisabled && result.count > 0 ? readAt : null,
   };
 };
 
@@ -198,8 +211,13 @@ export const getConversation = async (
     }),
   ]);
 
+  const hideStatus = (partner as { hideOnlineStatus?: boolean } | null)?.hideOnlineStatus;
   const partnerWithStatus = partner
-    ? { ...partner, isOnline: isUserOnline(partner.id) }
+    ? {
+        ...partner,
+        isOnline: hideStatus ? false : isUserOnline(partner.id),
+        lastSeen: hideStatus ? null : (partner as { lastSeen?: Date | null }).lastSeen ?? null,
+      }
     : null;
 
   const nextCursor = messages.length > 0 ? messages[messages.length - 1].id : null;
@@ -220,6 +238,8 @@ export const getConversationsList = async (userId: number) => {
           id: true,
           username: true,
           fullname: true,
+          hideOnlineStatus: true,
+          lastSeen: true,
           profile: { select: { avatar: true } },
         },
       },
@@ -310,4 +330,86 @@ export const deleteMessage = async (userId: number, messageId: number) => {
   }
 
   return message;
+};
+
+
+export const toggleMessageReaction = async (
+  userId: number,
+  messageId: number,
+  rawEmoji: string
+) => {
+  const emoji = (rawEmoji || "").trim().slice(0, 16);
+  if (!emoji) {
+    throw new Error("Emoji is required");
+  }
+
+  const message = await db.message.findUnique({
+    where: { id: messageId },
+    select: { id: true, senderId: true, receiverId: true },
+  });
+
+  if (!message) {
+    throw new Error("Message not found");
+  }
+
+  if (message.senderId !== userId && message.receiverId !== userId) {
+    throw new Error("You do not have access to react to this message");
+  }
+
+  const existing = await db.messageReaction.findUnique({
+    where: {
+      messageId_userId_emoji: {
+        messageId,
+        userId,
+        emoji,
+      },
+    },
+  });
+
+  if (existing) {
+    await db.messageReaction.delete({ where: { id: existing.id } });
+  } else {
+    await db.messageReaction.create({
+      data: { messageId, userId, emoji },
+    });
+  }
+
+  const reactions = await db.messageReaction.findMany({
+    where: { messageId },
+    select: { id: true, userId: true, emoji: true },
+  });
+
+  return {
+    messageId,
+    senderId: message.senderId,
+    receiverId: message.receiverId,
+    reactions,
+  };
+};
+
+export const searchConversationMessages = async (
+  userId: number,
+  partnerId: number,
+  query: string
+) => {
+  const q = (query || "").trim();
+  if (!q) return [];
+
+  return db.message.findMany({
+    where: {
+      AND: [
+        {
+          OR: [
+            { senderId: userId, receiverId: partnerId },
+            { senderId: partnerId, receiverId: userId },
+          ],
+        },
+        {
+          content: { contains: q, mode: "insensitive" },
+        },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    take: 30,
+  });
 };

@@ -108,11 +108,22 @@ export const initSocket = (server: http.Server) => {
       sockets.add(socket.id);
 
       if (wasOffline) {
-        io?.emit("user_status", {
-          userId,
-          isOnline: true,
-          lastSeen: null,
-        });
+        void (async () => {
+          const prefs =
+            typeof db?.user?.findUnique === "function"
+              ? await db.user.findUnique({
+                  where: { id: userId },
+                  select: { hideOnlineStatus: true },
+                })
+              : null;
+          if (!prefs?.hideOnlineStatus) {
+            io?.emit("user_status", {
+              userId,
+              isOnline: true,
+              lastSeen: null,
+            });
+          }
+        })();
       }
     }
 
@@ -182,19 +193,29 @@ export const initSocket = (server: http.Server) => {
       if (sockets.size === 0 && remainingSockets.length === 0) {
         onlineUsers.delete(userId);
         const lastSeen = new Date();
+        let hideStatus = false;
         try {
-          await db.user.update({
+          const prefs = await db.user.findUnique({
             where: { id: userId },
-            data: { lastSeen },
+            select: { hideOnlineStatus: true },
           });
+          hideStatus = Boolean(prefs?.hideOnlineStatus);
+          if (!hideStatus) {
+            await db.user.update({
+              where: { id: userId },
+              data: { lastSeen },
+            });
+          }
         } catch (error) {
           console.error("Error updating user lastSeen:", error);
         }
-        io?.emit("user_status", {
-          userId,
-          isOnline: false,
-          lastSeen,
-        });
+        if (!hideStatus) {
+          io?.emit("user_status", {
+            userId,
+            isOnline: false,
+            lastSeen,
+          });
+        }
       }
     });
   });

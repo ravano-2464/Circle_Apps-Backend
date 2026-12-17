@@ -6,6 +6,8 @@ import { registerValidation } from "../libs/validation/register";
 import { getJwtSecret } from "../utils/jwtUtils";
 import { validateCleanContent } from "./wordFilter";
 import { getBlockedUserIds } from "./moderation";
+import { issueEmailVerification } from "./emailVerification";
+import { createUserSession } from "./session";
 
 export const register = async (payload: IRegister) => {
   const { error, value } = registerValidation.validate(payload);
@@ -57,13 +59,16 @@ export const register = async (payload: IRegister) => {
     },
   });
 
+  await issueEmailVerification(user.id, user.email);
+
   return { user, profile };
 };
 
 export const login = async (
   username: string,
-  password: string
-): Promise<string> => {
+  password: string,
+  meta?: { userAgent?: string; ipAddress?: string }
+): Promise<string | { requiresTwoFactor: true; challengeToken: string }> => {
   const user = await db.user.findFirst({
     where: {
       OR: [{ username }, { email: username }],
@@ -93,11 +98,34 @@ export const login = async (
     );
   }
 
+  if (user.status === "DEACTIVATED") {
+    await db.user.update({
+      where: { id: user.id },
+      data: { status: "ACTIVE", deactivatedAt: null },
+    });
+  }
+
+  if (user.twoFactorEnabled) {
+    const challengeToken = jwt.sign(
+      { id: user.id, purpose: "2fa_challenge" },
+      getJwtSecret(),
+      { expiresIn: "5m" }
+    );
+    return { requiresTwoFactor: true, challengeToken };
+  }
+
   const token = jwt.sign(
     { id: user.id, tokenVersion: user.tokenVersion ?? 0 },
     getJwtSecret(),
     { expiresIn: "1d" }
   );
+
+  await createUserSession({
+    userId: user.id,
+    token,
+    userAgent: meta?.userAgent,
+    ipAddress: meta?.ipAddress,
+  });
 
   return token;
 };

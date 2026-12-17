@@ -68,6 +68,9 @@ export const createNotification = async ({
     REPLY: `${actorName} replied to your thread`,
     FOLLOW: `${actorName} started following you`,
     REPOST: `${actorName} reposted your thread`,
+    FOLLOW_REQUEST: `${actorName} requested to follow you`,
+    MENTION: `${actorName} mentioned you in a thread`,
+    SYSTEM: "There is an update on your report, appeal, or account security",
   };
   void sendPushToUser(recipientId, {
     title: "Circle",
@@ -79,11 +82,30 @@ export const createNotification = async ({
   return notification;
 };
 
-export const getNotifications = async (userId: number) => {
+export type NotificationCategory = "ALL" | "REPLIES" | "MENTIONS" | "LIKES" | "SYSTEM";
+
+const categoryToTypes = (category?: string): NotificationType[] | undefined => {
+  switch ((category || "ALL").toUpperCase()) {
+    case "REPLIES":
+      return ["REPLY"];
+    case "MENTIONS":
+      return ["MENTION"];
+    case "LIKES":
+      return ["LIKE"];
+    case "SYSTEM":
+      return ["SYSTEM", "FOLLOW_REQUEST"];
+    default:
+      return undefined;
+  }
+};
+
+export const getNotifications = async (userId: number, category?: string) => {
+  const types = categoryToTypes(category);
   const [notifications, unreadCount] = await Promise.all([
     db.notification.findMany({
       where: {
         recipientId: userId,
+        ...(types ? { type: { in: types } } : {}),
       },
       orderBy: {
         createdAt: "desc",
@@ -133,11 +155,13 @@ export const markAsRead = async (notificationId: number, userId: number) => {
   });
 };
 
-export const markAllAsRead = async (userId: number) => {
+export const markAllAsRead = async (userId: number, category?: string) => {
+  const types = categoryToTypes(category);
   return await db.notification.updateMany({
     where: {
       recipientId: userId,
       isRead: false,
+      ...(types ? { type: { in: types } } : {}),
     },
     data: {
       isRead: true,

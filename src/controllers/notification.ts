@@ -9,7 +9,8 @@ import {
 export const getNotifications = async (req: Request, res: Response) => {
   try {
     const userId = Number(res.locals.user);
-    const data = await notificationService.getNotifications(userId);
+    const category = typeof req.query.category === "string" ? req.query.category : undefined;
+    const data = await notificationService.getNotifications(userId, category);
 
     res.json({
       status: true,
@@ -51,7 +52,8 @@ export const markAsRead = async (req: Request, res: Response) => {
 export const markAllAsRead = async (req: Request, res: Response) => {
   try {
     const userId = Number(res.locals.user);
-    await notificationService.markAllAsRead(userId);
+    const category = typeof req.query.category === "string" ? req.query.category : req.body?.category;
+    await notificationService.markAllAsRead(userId, category);
 
     res.json({
       status: true,

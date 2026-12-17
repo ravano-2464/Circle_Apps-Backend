@@ -6,7 +6,10 @@ import {
   getReplies,
   getThread,
   getThreadByUserId,
+  getHashtagSuggestions,
+  getMyDrafts,
   getThreads,
+  publishDraft,
   deleteThread,
   getMyThread,
   getTrendingHashtags,
@@ -25,6 +28,9 @@ threadRouter.post("/thread", authentication, uploadMiddleware(), createThread);
 threadRouter.post("/thread/repost", authentication, repostThread);
 threadRouter.post("/thread/poll/vote", authentication, votePoll);
 threadRouter.get("/threads", getThreads);
+threadRouter.get("/my-drafts", authentication, getMyDrafts);
+threadRouter.patch("/thread/:threadId/publish", authentication, publishDraft);
+threadRouter.get("/hashtags/suggest", getHashtagSuggestions);
 threadRouter.get("/threads/following", authentication, getFollowingThreads);
 threadRouter.get("/search-threads", searchThreads);
 threadRouter.get("/threads/trending", getTrendingHashtags);
