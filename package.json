@@ -9,6 +9,7 @@
     "start": "node dist/index.js",
     "dev": "nodemon index.ts",
     "build": "tsc",
+    "sentry:sourcemaps": "sentry sourcemaps inject ./dist && sentry sourcemaps upload --org ravano-akbar-widodo --project circle-app-server ./dist",
     "postinstall": "prisma generate",
     "test": "vitest run",
     "test:watch": "vitest",

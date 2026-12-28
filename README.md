@@ -161,6 +161,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | `npm run format` | `prettier --write "src/**/*.ts" "tests/**/*.ts"` | Format Backend source & test files with Prettier |
 | `npm run format:check` | `prettier --check "src/**/*.ts" "tests/**/*.ts"` | Verify Prettier formatting |
 | `npm run seed` | `ts-node prisma/seed.ts` | Seed initial ADMIN user and profile |
+| `npm run sentry:sourcemaps` | `sentry sourcemaps inject ./dist && sentry sourcemaps upload ...` | Inject debug IDs and upload `dist/` source maps to Sentry (requires `SENTRY_AUTH_TOKEN`) |
 
 ---
 
