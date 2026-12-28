@@ -57,8 +57,8 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 - 💬 **DM Media, Unsend, Read Receipts & Web Push Notifications**
   - Direct Messages support **image/video attachments** (`Message.mediaUrl` via Cloudinary), **unsend/delete** (`DELETE /messages/:messageId` + `message_deleted` Socket.IO event), plus `typing`, `stop_typing`, `mark_read`, `messages_read`, and `user_status` events (`Message.readAt`, `User.lastSeen`).
   - **Web Push Notifications** (`web-push` + VAPID `PushSubscription`) deliver background browser alerts for `LIKE`, `REPLY`, `FOLLOW`, `REPOST`, and new DMs even when tabs are closed (tested in `tests/pushNotification.test.ts`).
-- 🛡️ **Centralized Error Handling & Docker**
-  - Global `notFoundHandler` (`404`) and `globalErrorHandler` (Multer `413`, invalid JSON `400`, production-safe `500`), plus `Dockerfile` and root `docker-compose.yml`.
+- 🛡️ **Centralized Error Handling, Observability & Docker**
+  - Global `notFoundHandler` (`404`) and `globalErrorHandler` (Multer `413`, invalid JSON `400`, production-safe `500`), structured logging with `X-Request-Id`, **Sentry (`@sentry/node`)** error & Express tracing (`SENTRY_DSN`), plus `Dockerfile` and root `docker-compose.yml`.
 - 🗄️ **Database & ORM (`Prisma` + `PostgreSQL`)**
   - Includes `prisma/schema.prisma`, `prisma/seed.ts` (admin user seeding + `Role`), performance `@@index` directives, and `prisma/migrations/`.
 
@@ -75,7 +75,7 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
 | **ORM & Database** | Prisma `5.22.0` + PostgreSQL (`pg 8.11.5`) |
 | **Auth & Security** | `jsonwebtoken 9.0.2`, `bcrypt 5.1.1`, `helmet 8.3.0`, `express-rate-limit 8.7.5`, `cors 2.8.5`, `joi 17.12.3` |
 | **Uploads & Storage** | `multer 1.4.5-lts.1`, `cloudinary 2.2.0` |
-| **Email, Push & Utilities** | `nodemailer 6.9.16`, `web-push 3.6.7`, `date-fns 3.6.0`, `dotenv 16.4.5` |
+| **Email, Push & Observability** | `nodemailer 6.9.16`, `web-push 3.6.7`, `@sentry/node`, `date-fns 3.6.0`, `dotenv 16.4.5` |
 | **API Docs** | `swagger-jsdoc`, `swagger-ui-express`, `@types/swagger-jsdoc`, `@types/swagger-ui-express` (`GET /api-docs` & `GET /api-docs.json`) |
 | **Lint & Format** | `eslint`, `@typescript-eslint/*`, `prettier`, `eslint-config-prettier` |
 | **Testing** | `vitest 5.1.2`, `vite`, `supertest`, `@types/supertest` |
@@ -116,6 +116,13 @@ This is the backend service for **Circle App**, providing secure JWT authenticat
    VAPID_PUBLIC_KEY="your_vapid_public_key"
    VAPID_PRIVATE_KEY="your_vapid_private_key"
    VAPID_SUBJECT="mailto:admin@circleapp.local"
+
+   # Optional Telemetry, Security, Multi-Instance & Sentry
+   TELEMETRY_TOKEN="optional_telemetry_token"
+   REDIS_URL=""
+   TOTP_ENCRYPTION_KEY="optional_32_byte_key"
+   REQUIRE_ADMIN_2FA=false
+   SENTRY_DSN=""
    ```
 
 4. **Run Prisma Migrations & Generate Prisma Client:**

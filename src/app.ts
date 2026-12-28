@@ -13,7 +13,7 @@ import authentication from "./middlewares/authentication";
 import { requireAdmin } from "./middlewares/adminAuth";
 import { requireTelemetryAccess } from "./middlewares/telemetryAuth";
 import { requestIdMiddleware } from "./libs/logger";
-import { initSentryIfConfigured } from "./libs/sentry";
+import { initSentryIfConfigured, setupSentryExpressErrorHandler } from "./libs/sentry";
 import { startScheduledThreadWorker } from "./libs/scheduler";
 import { getThreadOgMeta, getUserOgMeta } from "./controllers/og";
 import {
@@ -148,6 +148,7 @@ export const createApp = () => {
   );
 
   app.use(router);
+  setupSentryExpressErrorHandler(app);
   app.use(notFoundHandler);
   app.use(globalErrorHandler);
 

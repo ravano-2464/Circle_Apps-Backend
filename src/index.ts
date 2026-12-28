@@ -7,6 +7,8 @@ import { createApp } from "./app";
 import { getIO, initSocket } from "./libs/socket";
 
 dotenv.config();
+import { initSentryIfConfigured } from "./libs/sentry";
+initSentryIfConfigured();
 const PORT = process.env.PORT || 3000;
 
 const app = createApp();

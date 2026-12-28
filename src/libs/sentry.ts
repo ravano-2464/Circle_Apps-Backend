@@ -1,32 +1,33 @@
+import * as Sentry from "@sentry/node";
+import type { Express } from "express";
 import { structuredLog } from "./logger";
 
-let sentryClient: { captureException?: (err: unknown) => void } | null = null;
+let initialized = false;
 
 export const initSentryIfConfigured = () => {
+  if (initialized) return true;
   const dsn = process.env.SENTRY_DSN?.trim();
-  if (!dsn) return false;
+  if (!dsn || process.env.NODE_ENV === "test") return false;
 
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const Sentry = require("@sentry/node");
-    Sentry.init({
-      dsn,
-      environment: process.env.NODE_ENV || "development",
-      tracesSampleRate: 0.1,
-    });
-    sentryClient = Sentry;
-    structuredLog("info", "Sentry error tracking initialized");
-    return true;
-  } catch (err) {
-    structuredLog("warn", "SENTRY_DSN set but @sentry/node not installed", {
-      error: (err as Error).message,
-    });
-    return false;
+  Sentry.init({
+    dsn,
+    environment: process.env.NODE_ENV || "development",
+    tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 1.0,
+    integrations: [Sentry.expressIntegration()],
+  });
+  initialized = true;
+  structuredLog("info", "Sentry error tracking initialized");
+  return true;
+};
+
+export const setupSentryExpressErrorHandler = (app: Express) => {
+  if (initialized) {
+    Sentry.setupExpressErrorHandler(app);
   }
 };
 
 export const captureErrorWithSentry = (error: unknown) => {
-  if (sentryClient?.captureException) {
-    sentryClient.captureException(error);
+  if (initialized) {
+    Sentry.captureException(error);
   }
 };
