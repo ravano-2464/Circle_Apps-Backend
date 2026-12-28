@@ -1,26 +1,40 @@
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mockDb = vi.hoisted(() => ({
+  user: {
+    findUnique: vi.fn(),
+  },
+  userSession: {
+    findUnique: vi.fn(),
+    update: vi.fn(),
+  },
+}));
+
+vi.mock("../src/db", () => ({
+  default: mockDb,
+}));
+
 import { createApp } from "../src/app";
-import db from "../src/db";
 
 const app = createApp();
-const token = jwt.sign(
-  { id: 1 },
-  process.env.JWT_SECRET || "test-secret-key"
-);
+const getAuthToken = () =>
+  jwt.sign({ id: 1 }, process.env.JWT_SECRET || "test-secret-key");
 
 describe("Link Preview (Open Graph) API Tests", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    vi.spyOn(db.user, "findUnique").mockResolvedValue({
+    mockDb.user.findUnique.mockResolvedValue({
       id: 1,
       role: "USER",
       status: "ACTIVE",
       tokenVersion: 0,
       suspendedUntil: null,
       suspendReason: null,
-    } as never);
+    });
+    mockDb.userSession.findUnique.mockResolvedValue(null);
+    mockDb.userSession.update.mockResolvedValue({});
   });
 
   it("GET /link-preview should return 401 when unauthenticated", async () => {
@@ -31,14 +45,14 @@ describe("Link Preview (Open Graph) API Tests", () => {
   it("GET /link-preview should return 400 when url is missing", async () => {
     const res = await request(app)
       .get("/link-preview")
-      .set("Authorization", `Bearer ${token}`);
+      .set("Authorization", `Bearer ${getAuthToken()}`);
     expect(res.status).toBe(400);
   });
 
   it("GET /link-preview should block localhost / private IPs (SSRF protection)", async () => {
     const res = await request(app)
       .get("/link-preview?url=http://127.0.0.1:3000/secret")
-      .set("Authorization", `Bearer ${token}`);
+      .set("Authorization", `Bearer ${getAuthToken()}`);
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/not allowed/i);
   });
@@ -64,7 +78,7 @@ describe("Link Preview (Open Graph) API Tests", () => {
 
     const res = await request(app)
       .get("/link-preview?url=https://example.com/post")
-      .set("Authorization", `Bearer ${token}`);
+      .set("Authorization", `Bearer ${getAuthToken()}`);
 
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({
